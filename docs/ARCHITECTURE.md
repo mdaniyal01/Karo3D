@@ -5,7 +5,8 @@ Status: proposed. Items marked **verify** need a check before commercial launch.
 ## Stack
 | Layer | Choice | Why |
 |---|---|---|
-| Web app | Next.js (App Router), React, TypeScript, Tailwind | One codebase for pages, API routes and server actions. |
+| Frontend | Next.js (App Router), React, TypeScript, Tailwind | Website, UI and 3D viewer/editor. Folder `frontend/`. |
+| Backend | Fastify + TypeScript, folder `backend/` | Separate API server: auth, database, uploads, orders. Same repo, deployed separately. |
 | 3D viewing | Three.js + React Three Fiber | Preview, orbit/zoom, lazy loaded per page. |
 | CAD kernel | OpenCascade (OCCT) via opencascade.js, in a Web Worker | Real B-rep: booleans, fillet, chamfer, extrude, revolve, loft, STEP import/export. Three.js alone is a mesh renderer, not a CAD kernel. |
 | Database | PostgreSQL | Orders, quotations, payments, earnings and follows are relational and need transactions. MongoDB is a weaker fit for money and order tracking. |
@@ -32,9 +33,12 @@ Custom request or print order → admin review → quotation → customer approv
 
 ## Folder layout
 ```
-src/app          routes
-src/components   ui/, layout/, later viewer/, editor/
-src/config       navigation and constants
-src/server       (Phase 2) db, auth, storage, services
-docs             architecture, roadmap, dev log
+frontend/src/app         routes
+frontend/src/components  ui/, layout/, later viewer/, editor/
+backend/src/routes       HTTP endpoints
+backend/src/db           Drizzle schema, client, migrations runner
+backend/drizzle          generated SQL migrations
+docs                     architecture, roadmap, dev log
+
+Cross-origin: backend allows only FRONTEND_ORIGIN with credentials; sessions use httpOnly cookies. In production put both under one parent domain (app.karo3d.com / api.karo3d.com) so cookies work.
 ```
