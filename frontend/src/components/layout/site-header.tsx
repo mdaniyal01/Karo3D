@@ -4,11 +4,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { useAuth } from "@/components/auth/auth-provider";
 import { mainNav } from "@/config/nav";
 
 export function SiteHeader() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const { user, logout } = useAuth();
 
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
@@ -35,12 +37,17 @@ export function SiteHeader() {
         </nav>
 
         <div className="ml-auto hidden items-center gap-2 lg:flex">
-          <Link href="/login" className="rounded-control px-3 py-1.5 text-sm text-fg-muted hover:text-fg">
-            Sign in
-          </Link>
-          <Link href="/signup" className="rounded-control bg-accent px-3 py-1.5 text-sm font-medium text-accent-ink hover:bg-accent-strong">
-            Create account
-          </Link>
+          {user === undefined ? null : user ? (
+            <>
+              <Link href="/studio" className="rounded-control px-3 py-1.5 text-sm text-fg hover:bg-surface-2">@{user.username}</Link>
+              <button type="button" onClick={() => void logout()} className="rounded-control px-3 py-1.5 text-sm text-fg-muted hover:text-fg">Sign out</button>
+            </>
+          ) : (
+            <>
+              <Link href="/login" className="rounded-control px-3 py-1.5 text-sm text-fg-muted hover:text-fg">Sign in</Link>
+              <Link href="/signup" className="rounded-control bg-accent px-3 py-1.5 text-sm font-medium text-accent-ink hover:bg-accent-strong">Create account</Link>
+            </>
+          )}
         </div>
 
         <button
@@ -74,8 +81,14 @@ export function SiteHeader() {
             ))}
           </ul>
           <div className="mt-3 flex gap-2 border-t border-line pt-3">
-            <Link href="/login" onClick={() => setOpen(false)} className="flex h-10 flex-1 items-center justify-center rounded-control border border-line-strong text-sm">Sign in</Link>
-            <Link href="/signup" onClick={() => setOpen(false)} className="flex h-10 flex-1 items-center justify-center rounded-control bg-accent text-sm font-medium text-accent-ink">Create account</Link>
+            {user === undefined ? null : user ? (
+              <button type="button" onClick={() => { setOpen(false); void logout(); }} className="flex h-10 flex-1 items-center justify-center rounded-control border border-line-strong text-sm">Sign out @{user.username}</button>
+            ) : (
+              <>
+                <Link href="/login" onClick={() => setOpen(false)} className="flex h-10 flex-1 items-center justify-center rounded-control border border-line-strong text-sm">Sign in</Link>
+                <Link href="/signup" onClick={() => setOpen(false)} className="flex h-10 flex-1 items-center justify-center rounded-control bg-accent text-sm font-medium text-accent-ink">Create account</Link>
+              </>
+            )}
           </div>
         </nav>
       )}

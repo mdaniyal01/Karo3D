@@ -1,14 +1,8 @@
 import type { Metadata } from "next";
-import { NotBuiltYet } from "@/components/ui/not-built-yet";
+import { AuthForm } from "@/components/auth/auth-form";
 
 export const metadata: Metadata = { title: "Create account" };
 
 export default function Page() {
-  return (
-    <NotBuiltYet
-      title="Create account"
-      description="Authentication is part of the backend foundation."
-      phase="Phase 2"
-    />
-  );
+  return <AuthForm mode="signup" />;
 }
