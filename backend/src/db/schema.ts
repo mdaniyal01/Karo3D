@@ -1,5 +1,5 @@
 import {
-  bigint, date, index, integer, pgEnum, pgTable, text, timestamp, uuid,
+  bigint, boolean, date, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, uuid,
 } from "drizzle-orm/pg-core";
 
 export const userRole = pgEnum("user_role", ["user", "designer", "admin"]);
@@ -19,6 +19,19 @@ export const requestStatus = pgEnum("request_status", [
   "awaiting_approval", "approved", "manufacturing", "quality_check", "dispatched",
   "delivered", "cancelled",
 ]);
+
+export const orderStatus = pgEnum("order_status", [
+  "requested", "quoted", "approved", "printing", "quality_check", "dispatched", "delivered", "cancelled", "rejected",
+]);
+export const reportStatus = pgEnum("report_status", ["open", "resolved", "dismissed"]);
+
+export type ModelStats = {
+  unit: string;
+  triangles: number | null;
+  closedMesh: boolean | null;
+  openEdges: number | null;
+  warnings: string[];
+};
 
 const timestamps = {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -59,6 +72,12 @@ export const models = pgTable("models", {
   allowDownload: downloadPolicy("allow_download").notNull().default("none"),
   allowPrinting: printPolicy("allow_printing").notNull().default("owner_only"),
   licence: text("licence"),
+  category: text("category"),
+  dimensionsMm: jsonb("dimensions_mm").$type<{ x: number; y: number; z: number } | null>(),
+  stats: jsonb("stats").$type<ModelStats | null>(),
+  featured: boolean("featured").notNull().default(false),
+  hiddenByAdmin: boolean("hidden_by_admin").notNull().default(false),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
   tags: text("tags").array().notNull().default([]),
   ...timestamps,
 }, (t) => [index("models_owner_idx").on(t.ownerId), index("models_visibility_idx").on(t.visibility)]);
@@ -83,6 +102,10 @@ export const customRequests = pgTable("custom_requests", {
   intendedUse: text("intended_use"),
   dimensionsNote: text("dimensions_note"),
   materialNote: text("material_note"),
+  deliveryAddress: text("delivery_address"),
+  phone: text("phone"),
+  quotedAmountPkr: integer("quoted_amount_pkr"),
+  quoteNote: text("quote_note"),
   quantity: integer("quantity").notNull().default(1),
   deadline: date("deadline"),
   status: requestStatus("status").notNull().default("new"),
@@ -99,3 +122,109 @@ export const customRequestEvents = pgTable("custom_request_events", {
   note: text("note"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("custom_request_events_request_idx").on(t.requestId)]);
+
+export const modelLikes = pgTable("model_likes", {
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  modelId: uuid("model_id").notNull().references(() => models.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.userId, t.modelId] }), index("model_likes_model_idx").on(t.modelId)]);
+
+export const modelBookmarks = pgTable("model_bookmarks", {
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  modelId: uuid("model_id").notNull().references(() => models.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.userId, t.modelId] })]);
+
+export const follows = pgTable("follows", {
+  followerId: uuid("follower_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  followingId: uuid("following_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.followerId, t.followingId] }), index("follows_following_idx").on(t.followingId)]);
+
+export const comments = pgTable("comments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  modelId: uuid("model_id").notNull().references(() => models.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  parentId: uuid("parent_id"),
+  body: text("body").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
+}, (t) => [index("comments_model_idx").on(t.modelId)]);
+
+export const customRequestFiles = pgTable("custom_request_files", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  requestId: uuid("request_id").notNull().references(() => customRequests.id, { onDelete: "cascade" }),
+  storageKey: text("storage_key").notNull(),
+  filename: text("filename").notNull(),
+  mime: text("mime").notNull(),
+  sizeBytes: integer("size_bytes").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("custom_request_files_request_idx").on(t.requestId)]);
+
+export const materials = pgTable("materials", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull().unique(),
+  description: text("description"),
+  colors: text("colors").array().notNull().default([]),
+  active: boolean("active").notNull().default(true),
+  ...timestamps,
+});
+
+export const printOrders = pgTable("print_orders", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  customerId: uuid("customer_id").notNull().references(() => users.id, { onDelete: "restrict" }),
+  modelId: uuid("model_id").references(() => models.id, { onDelete: "set null" }),
+  modelTitle: text("model_title").notNull(),
+  material: text("material").notNull(),
+  color: text("color").notNull(),
+  quantity: integer("quantity").notNull().default(1),
+  scalePercent: integer("scale_percent").notNull().default(100),
+  notes: text("notes"),
+  deliveryAddress: text("delivery_address").notNull(),
+  phone: text("phone").notNull(),
+  status: orderStatus("status").notNull().default("requested"),
+  quotedAmountPkr: integer("quoted_amount_pkr"),
+  quoteNote: text("quote_note"),
+  ...timestamps,
+}, (t) => [index("print_orders_customer_idx").on(t.customerId), index("print_orders_status_idx").on(t.status)]);
+
+export const printOrderEvents = pgTable("print_order_events", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orderId: uuid("order_id").notNull().references(() => printOrders.id, { onDelete: "cascade" }),
+  actorId: uuid("actor_id").references(() => users.id, { onDelete: "set null" }),
+  fromStatus: orderStatus("from_status"),
+  toStatus: orderStatus("to_status").notNull(),
+  note: text("note"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("print_order_events_order_idx").on(t.orderId)]);
+
+export const notifications = pgTable("notifications", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  body: text("body"),
+  link: text("link"),
+  readAt: timestamp("read_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("notifications_user_idx").on(t.userId, t.createdAt)]);
+
+export const reports = pgTable("reports", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  reporterId: uuid("reporter_id").references(() => users.id, { onDelete: "set null" }),
+  modelId: uuid("model_id").references(() => models.id, { onDelete: "cascade" }),
+  commentId: uuid("comment_id").references(() => comments.id, { onDelete: "cascade" }),
+  reason: text("reason").notNull(),
+  details: text("details"),
+  status: reportStatus("status").notNull().default("open"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const adminActions = pgTable("admin_actions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  adminId: uuid("admin_id").references(() => users.id, { onDelete: "set null" }),
+  action: text("action").notNull(),
+  targetType: text("target_type").notNull(),
+  targetId: text("target_id").notNull(),
+  meta: jsonb("meta"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});

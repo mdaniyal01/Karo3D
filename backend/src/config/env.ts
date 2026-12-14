@@ -5,6 +5,8 @@ const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().positive().default(4000),
   DATABASE_URL: z.string().url(),
+  STORAGE_DIR: z.string().default("./storage"),
+  MAX_UPLOAD_MB: z.coerce.number().int().positive().default(100),
   FRONTEND_ORIGIN: z.string().url().default("http://localhost:3000"),
 });
 

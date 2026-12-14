@@ -1,11 +1,20 @@
 import cookie from "@fastify/cookie";
 import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
+import multipart from "@fastify/multipart";
 import rateLimit from "@fastify/rate-limit";
 import Fastify from "fastify";
 import { ZodError } from "zod";
 import { env } from "./config/env.js";
+import { HttpError } from "./lib/http.js";
+import { getSessionUser } from "./lib/session.js";
+import { adminRoutes } from "./routes/admin.js";
 import { authRoutes } from "./routes/auth.js";
+import { modelRoutes } from "./routes/models.js";
+import { notificationRoutes } from "./routes/notifications.js";
+import { orderRoutes } from "./routes/orders.js";
+import { requestRoutes } from "./routes/requests.js";
+import { socialRoutes } from "./routes/social.js";
 import { healthRoutes } from "./routes/health.js";
 
 export async function buildApp() {
@@ -25,7 +34,13 @@ export async function buildApp() {
   await app.register(helmet);
   await app.register(cors, { origin: env.FRONTEND_ORIGIN, credentials: true });
   await app.register(cookie);
+  await app.register(multipart, { limits: { files: 1, fields: 20, fieldSize: 20_000 } });
   await app.register(rateLimit, { max: 120, timeWindow: "1 minute" });
+
+  app.decorateRequest("user", null);
+  app.addHook("onRequest", async (req) => {
+    req.user = await getSessionUser(req);
+  });
 
   // Browsers always send Origin on cross-site writes. Reject any that is not our website.
   app.addHook("onRequest", async (req, reply) => {
@@ -44,6 +59,9 @@ export async function buildApp() {
         issues: err.issues.map((i) => ({ field: i.path.join("."), message: i.message })),
       });
     }
+    if (err instanceof HttpError) {
+      return reply.code(err.statusCode).send({ error: "request_error", message: err.message, field: err.field });
+    }
     const status = (err as { statusCode?: number }).statusCode ?? 500;
     if (status >= 500) {
       app.log.error(err);
@@ -54,6 +72,12 @@ export async function buildApp() {
 
   await app.register(healthRoutes);
   await app.register(authRoutes);
+  await app.register(modelRoutes);
+  await app.register(socialRoutes);
+  await app.register(requestRoutes);
+  await app.register(orderRoutes);
+  await app.register(notificationRoutes);
+  await app.register(adminRoutes);
 
   return app;
 }

@@ -8,6 +8,13 @@
       "when": 1797243584780,
       "tag": "0000_magical_steve_rogers",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797244525985,
+      "tag": "0001_majestic_microchip",
+      "breakpoints": true
     }
   ]
 }
