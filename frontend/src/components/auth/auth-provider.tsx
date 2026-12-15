@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api";
 
@@ -49,4 +50,19 @@ export function useAuth() {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error("useAuth must be used inside AuthProvider");
   return ctx;
+}
+
+/** For pages that need a signed-in user. Redirects to /login when signed out. Returns undefined while checking. */
+export function useRequireUser(): User | undefined {
+  const { user } = useAuth();
+  const router = useRouter();
+  useEffect(() => {
+    if (user === null) router.replace("/login");
+  }, [user, router]);
+  return user ?? undefined;
+}
+
+export function useRequireAdmin(): { user: User | undefined; denied: boolean } {
+  const user = useRequireUser();
+  return { user, denied: !!user && user.role !== "admin" };
 }

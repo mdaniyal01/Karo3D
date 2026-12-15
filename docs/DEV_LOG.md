@@ -23,3 +23,22 @@
 - Tests: 9 backend integration tests (`npm test` with `TEST_DATABASE_URL` set to a disposable database). All pass on local PostgreSQL 16. Curl check of CORS preflight, cookie flags, me and logout also passed.
 - Not yet checked: the website forms in a real browser; password reset and email verification (not built).
 - Fixed while testing: JSON POST with an empty body (logout) was rejected by Fastify.
+
+## 2026-12-15 (product build)
+- Backend: model uploads (STL/OBJ/GLB/glTF/3MF/STEP) with content validation, size and watertight check, GLB preview generation; originals never overwritten.
+- Per-model permissions: visibility, download policy, print policy. Private models return 404 to everyone else. Original download is blocked unless the creator allows it.
+- Community: likes, bookmarks, comments, follows, profiles, notifications, reports.
+- Custom requests with attachments, quotation and approval, status history, notifications.
+- Print orders from public models (permission checked on the server), manual quotation, approval, production steps, event trail. Orders keep their record if the model is deleted.
+- Admin: stats, requests, orders, models (hide/feature), users (suspend/role), reports, materials, audit log. First admin via `npm run make-admin`.
+- 3D studio: shapes, move/rotate/scale gizmos, size in mm, join/cut/overlap (three-bvh-csg), undo/redo, beginner/pro mode, STL export, save and reopen. Saved designs enter the same library (source = editor) with project file + exported STL + preview.
+- Tests: 37 backend integration tests pass; a real Chromium end-to-end run (17 steps, `e2e/`) passes with no console errors. Home, explore, model page, studio and mobile layout checked from screenshots.
+- Fixed from testing: 3D preview camera cropped models; header wrapped at 1360px; dim input text; empty-body JSON POST.
+
+### Known limits
+- 3MF and STEP: stored, no preview and no mesh check yet (needs a conversion worker with OpenCascade).
+- The web preview is derived from the original. For GLB/glTF uploads it is a copy, so making such a model public shares that file for viewing even when downloads are off.
+- Model and profile pages are client-rendered: no server-side SEO or link previews yet.
+- Files are on local disk. Move to object storage (R2/S3) before production.
+- No payments, password reset, email verification, printer queue, challenges or remix.
+- Mesh check is basic (closed edges). Wall thickness, overhangs and supports are not checked.

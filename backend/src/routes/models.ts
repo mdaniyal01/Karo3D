@@ -1,5 +1,5 @@
 import { randomUUID, createHash } from "node:crypto";
-import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { env } from "../config/env.js";
@@ -8,9 +8,7 @@ import { modelBookmarks, modelFiles, modelLikes, models, users, type ModelStats 
 import { MODEL_EXTS, extOf, mimeFor, validateContent } from "../lib/files.js";
 import { requireUser } from "../lib/guards.js";
 import { HttpError } from "../lib/http.js";
-import {
-  analyzeGlb, analyzeGltfJson, analyzeTriangles, noAnalysis, parseObj, parseStl, trianglesToGlb, type Analysis,
-} from "../lib/mesh.js";
+import { processModelFile } from "../lib/process-model.js";
 import { cardSelect, findModelCard, isOwnerOrAdmin, mustUuid, requireViewableModel } from "../lib/model-queries.js";
 import { storage } from "../lib/storage.js";
 
@@ -58,26 +56,7 @@ export async function modelRoutes(app: FastifyInstance) {
     const buf = await part.toBuffer();
     validateContent(ext, buf);
 
-    let analysis: Analysis;
-    let preview: { buf: Buffer; format: "glb" | "gltf" } | null = null;
-    try {
-      if (ext === "stl" || ext === "obj") {
-        const pos = ext === "stl" ? parseStl(buf) : parseObj(buf);
-        analysis = analyzeTriangles(pos);
-        preview = { buf: trianglesToGlb(pos), format: "glb" };
-      } else if (ext === "glb") {
-        analysis = analyzeGlb(buf);
-        preview = { buf, format: "glb" };
-      } else if (ext === "gltf") {
-        analysis = analyzeGltfJson(JSON.parse(buf.toString("utf8")));
-        preview = { buf, format: "gltf" };
-      } else {
-        analysis = noAnalysis();
-      }
-    } catch (err) {
-      if (err instanceof HttpError) throw err;
-      throw new HttpError(400, "This file could not be read. It may be damaged.", "file");
-    }
+    const { analysis, preview } = processModelFile(ext, buf);
 
     const id = randomUUID();
     const originalKey = `models/${id}/original.${ext}`;
@@ -166,7 +145,7 @@ export async function modelRoutes(app: FastifyInstance) {
     const owner = isOwnerOrAdmin(m, req.user);
     return {
       model: { ...m, ...detail },
-      files: files.filter((f) => owner || f.kind !== "original").map((f) => ({ ...f })),
+      files: files.filter((f) => owner || f.kind === "preview_glb").map((f) => ({ ...f })),
       viewer: { liked, bookmarked, isOwner: req.user?.username === m.ownerUsername, isAdmin: req.user?.role === "admin" },
     };
   });
@@ -214,7 +193,8 @@ export async function modelRoutes(app: FastifyInstance) {
     if (!isOwnerOrAdmin(m, req.user) && m.allowDownload !== "free") {
       throw new HttpError(403, "The creator has not allowed downloading this model.");
     }
-    const [file] = await db.select().from(modelFiles).where(and(eq(modelFiles.modelId, m.id), eq(modelFiles.kind, "original")));
+    const candidates = await db.select().from(modelFiles).where(and(eq(modelFiles.modelId, m.id), inArray(modelFiles.kind, ["original", "export_stl"])));
+    const file = candidates.find((f) => f.kind === "original") ?? candidates[0];
     if (!file) throw new HttpError(404, "File not found.");
     return reply.type(mimeFor(file.format)).header("content-disposition", `attachment; filename="${m.slug}.${file.format}"`)
       .header("cache-control", "private, no-store").send(storage.get(file.storageKey));

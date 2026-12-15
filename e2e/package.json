@@ -1,0 +1,2 @@
+{ "name": "karo3d-e2e", "private": true, "type": "module", "scripts": { "test": "node e2e.mjs" },
+  "dependencies": { "@sparticuz/chromium": "latest", "playwright-core": "latest" } }

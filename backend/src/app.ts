@@ -10,6 +10,7 @@ import { HttpError } from "./lib/http.js";
 import { getSessionUser } from "./lib/session.js";
 import { adminRoutes } from "./routes/admin.js";
 import { authRoutes } from "./routes/auth.js";
+import { editorRoutes } from "./routes/editor.js";
 import { modelRoutes } from "./routes/models.js";
 import { notificationRoutes } from "./routes/notifications.js";
 import { orderRoutes } from "./routes/orders.js";
@@ -72,6 +73,7 @@ export async function buildApp() {
 
   await app.register(healthRoutes);
   await app.register(authRoutes);
+  await app.register(editorRoutes);
   await app.register(modelRoutes);
   await app.register(socialRoutes);
   await app.register(requestRoutes);

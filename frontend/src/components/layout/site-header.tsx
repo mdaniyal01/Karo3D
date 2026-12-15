@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
+import { NotificationsMenu } from "./notifications-menu";
 import { mainNav } from "@/config/nav";
 
 export function SiteHeader() {
@@ -21,13 +22,13 @@ export function SiteHeader() {
           <Image src="/brand/karo3d-logo.png" alt="Karo3D" width={1200} height={400} className="h-8 w-auto" priority />
         </Link>
 
-        <nav aria-label="Main" className="hidden flex-1 items-center gap-1 lg:flex">
+        <nav aria-label="Main" className="hidden items-center gap-1 xl:flex">
           {mainNav.map((item) => (
             <Link
               key={item.href}
               href={item.href}
               aria-current={isActive(item.href) ? "page" : undefined}
-              className={`rounded-control px-3 py-1.5 text-sm transition-colors ${
+              className={`whitespace-nowrap rounded-control px-3 py-1.5 text-sm transition-colors ${
                 isActive(item.href) ? "bg-surface-2 text-fg" : "text-fg-muted hover:text-fg"
               }`}
             >
@@ -36,11 +37,17 @@ export function SiteHeader() {
           ))}
         </nav>
 
-        <div className="ml-auto hidden items-center gap-2 lg:flex">
+        <form action="/explore" role="search" className="ml-auto hidden 2xl:block">
+          <input name="q" type="search" placeholder="Search models" aria-label="Search models"
+            className="h-9 w-48 rounded-control border border-line-strong bg-surface-1 px-3 text-sm outline-none placeholder:text-fg-subtle focus:border-accent" />
+        </form>
+        <div className="ml-auto hidden items-center gap-2 xl:flex 2xl:ml-0">
           {user === undefined ? null : user ? (
             <>
+              {user.role === "admin" && <Link href="/admin" className="rounded-control px-3 py-1.5 text-sm text-accent hover:bg-surface-2">Admin</Link>}
+              <NotificationsMenu />
               <Link href="/studio" className="rounded-control px-3 py-1.5 text-sm text-fg hover:bg-surface-2">@{user.username}</Link>
-              <button type="button" onClick={() => void logout()} className="rounded-control px-3 py-1.5 text-sm text-fg-muted hover:text-fg">Sign out</button>
+              <button type="button" onClick={() => void logout()} className="whitespace-nowrap rounded-control px-3 py-1.5 text-sm text-fg-muted hover:text-fg">Sign out</button>
             </>
           ) : (
             <>
@@ -52,7 +59,7 @@ export function SiteHeader() {
 
         <button
           type="button"
-          className="ml-auto flex h-9 w-9 items-center justify-center rounded-control border border-line-strong text-fg-muted hover:text-fg lg:hidden"
+          className="ml-auto flex h-9 w-9 items-center justify-center rounded-control border border-line-strong text-fg-muted hover:text-fg xl:hidden"
           aria-expanded={open}
           aria-controls="mobile-nav"
           aria-label={open ? "Close menu" : "Open menu"}
@@ -65,7 +72,7 @@ export function SiteHeader() {
       </div>
 
       {open && (
-        <nav id="mobile-nav" aria-label="Mobile" className="border-t border-line bg-bg px-4 py-3 lg:hidden">
+        <nav id="mobile-nav" aria-label="Mobile" className="border-t border-line bg-bg px-4 py-3 xl:hidden">
           <ul className="flex flex-col">
             {mainNav.map((item) => (
               <li key={item.href}>

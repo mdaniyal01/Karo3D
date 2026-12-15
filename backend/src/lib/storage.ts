@@ -1,5 +1,5 @@
 import { createReadStream } from "node:fs";
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { env } from "../config/env.js";
 
@@ -24,6 +24,9 @@ export const storage = {
   },
   get(key: string) {
     return createReadStream(resolveKey(key));
+  },
+  async read(key: string) {
+    return readFile(resolveKey(key));
   },
   async remove(key: string) {
     await rm(resolveKey(key), { force: true });
