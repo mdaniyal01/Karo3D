@@ -11,6 +11,7 @@ import { mustUuid } from "../lib/model-queries.js";
 import { notifyAdmins, notifyUser } from "../lib/notify.js";
 import { audit } from "../lib/audit.js";
 import { storage } from "../lib/storage.js";
+import { LIMITS, sendStored, takeUpload } from "../lib/uploads.js";
 
 export const REQUEST_STATUSES = [
   "new", "under_review", "design_in_progress", "preview_sent", "quotation_sent", "awaiting_approval",
@@ -24,7 +25,6 @@ export const REQUEST_LABELS: Record<RequestStatus, string> = {
   manufacturing: "Manufacturing", quality_check: "Quality check", dispatched: "Dispatched", delivered: "Delivered", cancelled: "Cancelled",
 };
 
-const MAX_FILE = 25 * 1024 * 1024;
 const MAX_FILES = 8;
 
 const createSchema = z.object({
@@ -71,18 +71,31 @@ export async function requestRoutes(app: FastifyInstance) {
     if (r.customerId !== req.user!.id) throw new HttpError(403, "Only the customer can add files.");
     const [{ n } = { n: 0 }] = await db.select({ n: sql<number>`count(*)::int` }).from(customRequestFiles).where(eq(customRequestFiles.requestId, r.id));
     if (n >= MAX_FILES) throw new HttpError(400, `You can attach up to ${MAX_FILES} files.`, "file");
-    const part = await req.file({ limits: { fileSize: MAX_FILE } });
-    if (!part) throw new HttpError(400, "Choose a file to attach.", "file");
-    const ext = extOf(part.filename);
-    if (!(ATTACHMENT_EXTS as readonly string[]).includes(ext)) throw new HttpError(400, `Unsupported file type. Use ${ATTACHMENT_EXTS.join(", ")}.`, "file");
-    const buf = await part.toBuffer();
+    let filename: string;
+    let buf: Buffer;
+    const ok = (name: string) => {
+      if (!(ATTACHMENT_EXTS as readonly string[]).includes(extOf(name))) throw new HttpError(400, `Unsupported file type. Use ${ATTACHMENT_EXTS.join(", ")}.`, "file");
+    };
+    if (req.isMultipart()) {
+      const part = await req.file({ limits: { fileSize: LIMITS.request() } });
+      if (!part) throw new HttpError(400, "Choose a file to attach.", "file");
+      filename = part.filename;
+      ok(filename);
+      buf = await part.toBuffer();
+    } else {
+      const b = z.object({ uploadKey: z.string().min(10).max(300), filename: z.string().min(1).max(200) }).parse(req.body);
+      filename = b.filename;
+      ok(filename);
+      buf = await takeUpload(req.user!.id, b.uploadKey, LIMITS.request());
+    }
+    const ext = extOf(filename);
     validateContent(ext, buf);
     const fileId = randomUUID();
     const key = `requests/${r.id}/${fileId}.${ext}`;
-    await storage.put(key, buf);
+    await storage.put(key, buf, mimeFor(ext));
     try {
       const [f] = await db.insert(customRequestFiles).values({
-        id: fileId, requestId: r.id, storageKey: key, filename: part.filename.slice(0, 200), mime: mimeFor(ext), sizeBytes: buf.length,
+        id: fileId, requestId: r.id, storageKey: key, filename: filename.slice(0, 200), mime: mimeFor(ext), sizeBytes: buf.length,
       }).returning({ id: customRequestFiles.id, filename: customRequestFiles.filename, sizeBytes: customRequestFiles.sizeBytes, mime: customRequestFiles.mime });
       return reply.code(201).send({ file: f });
     } catch (err) {
@@ -114,8 +127,7 @@ export async function requestRoutes(app: FastifyInstance) {
     const r = await getRequestFor(id, req.user!);
     const [f] = await db.select().from(customRequestFiles).where(and(eq(customRequestFiles.id, mustUuid(fileId, "File")), eq(customRequestFiles.requestId, r.id)));
     if (!f) throw new HttpError(404, "File not found.");
-    return reply.type(f.mime).header("content-disposition", `attachment; filename="${f.filename.replace(/[^\w.\-]/g, "_")}"`)
-      .header("cache-control", "private, no-store").send(storage.get(f.storageKey));
+    return sendStored(reply, f.storageKey, { mime: f.mime, filename: f.filename });
   });
 
   app.post("/requests/:id/approve", { preHandler: requireUser }, async (req) => {

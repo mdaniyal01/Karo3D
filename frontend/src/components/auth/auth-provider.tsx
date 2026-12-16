@@ -21,9 +21,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
-    api<{ user: User | null }>("/auth/me")
-      .then((r) => { if (!cancelled) setUser(r.user); })
-      .catch(() => { if (!cancelled) setUser(null); });
+    const check = (retry: boolean): Promise<void> =>
+      api<{ user: User | null }>("/auth/me")
+        .then((r) => { if (!cancelled) setUser(r.user); })
+        .catch(async () => {
+          // A brief server or network hiccup must not look like being signed out.
+          if (retry && !cancelled) { await new Promise((ok) => setTimeout(ok, 1500)); return check(false); }
+          if (!cancelled) setUser(null);
+        });
+    void check(true);
     return () => { cancelled = true; };
   }, []);
 

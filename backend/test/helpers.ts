@@ -3,11 +3,12 @@ import path from "node:path";
 
 export const ORIGIN = "http://localhost:3000";
 
-export async function boot() {
+export async function boot(extraEnv: Record<string, string> = {}) {
   const url = process.env.TEST_DATABASE_URL;
   if (!url) throw new Error("Set TEST_DATABASE_URL to a disposable database to run tests.");
   process.env.DATABASE_URL = url;
   process.env.NODE_ENV = "test";
+  Object.assign(process.env, extraEnv);
   process.env.STORAGE_DIR = path.join(tmpdir(), `karo3d-test-${process.pid}`);
   const { buildApp } = await import("../src/app.js");
   const { sql, db } = await import("../src/db/client.js");

@@ -74,7 +74,7 @@ export async function authRoutes(app: FastifyInstance) {
   });
 
   /** Returns { user: null } instead of 401 so the website can check login state quietly. */
-  app.get("/auth/me", async (req) => {
+  app.get("/auth/me", { config: { rateLimit: false } }, async (req) => {
     const user = await getSessionUser(req);
     return { user: user ? { id: user.id, email: user.email, username: user.username, displayName: user.displayName, role: user.role } : null };
   });

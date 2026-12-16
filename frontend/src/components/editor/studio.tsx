@@ -7,6 +7,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { Button } from "@/components/ui/button";
 import { api, errorMessage } from "@/lib/api";
+import { directUpload } from "@/lib/direct-upload";
+import { useDirectUpload } from "@/lib/use-config";
 import type { GizmoMode } from "./editor-scene";
 import { baseSize, bytesToBase64, centred, combine, deserialize, exportStl, serialize, sizeOf, type CsgOp, type EObj, type Kind, type ProjectJson, type Vec3 } from "./geometry";
 
@@ -27,6 +29,7 @@ const numInput = "h-8 w-full rounded-control border border-line-strong bg-surfac
 
 export default function Studio() {
   const { user } = useAuth();
+  const direct = useDirectUpload();
   const router = useRouter();
   const params = useSearchParams();
   const modelParam = params.get("model");
@@ -122,7 +125,10 @@ export default function Studio() {
     if (!user) { setStatus({ ok: false, text: "Sign in to save your design." }); return; }
     setBusy(true); setStatus(null);
     try {
-      const body = { title: title.trim(), project: serialize(objs), stlBase64: bytesToBase64(new Uint8Array(exportStl(objs))) };
+      const design = { project: serialize(objs), stlBase64: bytesToBase64(new Uint8Array(exportStl(objs))) };
+      const body = direct
+        ? { title: title.trim(), uploadKey: await directUpload(new Blob([JSON.stringify(design)], { type: "application/json" }), "editor", "json", "application/json") }
+        : { title: title.trim(), ...design };
       const r = modelId
         ? await api<{ model: { id: string; slug: string } }>(`/models/${modelId}/editor`, { method: "PUT", body })
         : await api<{ model: { id: string; slug: string } }>("/models/editor", { method: "POST", body });
@@ -183,7 +189,7 @@ export default function Studio() {
       <div className="ml-auto flex flex-wrap items-center gap-2">
         <button role="switch" aria-checked={pro} onClick={() => setPro(!pro)} className={`${iconBtn} ${pro ? "!border-accent !text-accent" : ""}`}>{pro ? "Pro mode" : "Beginner mode"}</button>
         <button className={iconBtn} onClick={download} disabled={!objs.length}>Export STL</button>
-        <Button onClick={save} disabled={busy}>{busy ? "Saving…" : modelId ? "Save changes" : "Save"}</Button>
+        <Button onClick={save} disabled={busy || direct === undefined}>{busy ? "Saving…" : modelId ? "Save changes" : "Save"}</Button>
       </div>
     </div>
   );

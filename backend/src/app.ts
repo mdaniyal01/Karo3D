@@ -14,12 +14,13 @@ import { editorRoutes } from "./routes/editor.js";
 import { modelRoutes } from "./routes/models.js";
 import { notificationRoutes } from "./routes/notifications.js";
 import { orderRoutes } from "./routes/orders.js";
+import { uploadRoutes } from "./routes/uploads.js";
 import { requestRoutes } from "./routes/requests.js";
 import { socialRoutes } from "./routes/social.js";
 import { healthRoutes } from "./routes/health.js";
 
 export async function buildApp() {
-  const app = Fastify({ logger: env.NODE_ENV !== "test" });
+  const app = Fastify({ logger: env.NODE_ENV !== "test", trustProxy: env.NODE_ENV === "production" });
 
   // Allow JSON requests with an empty body (e.g. logout); reject malformed JSON with 400.
   app.removeContentTypeParser("application/json");
@@ -33,10 +34,10 @@ export async function buildApp() {
   });
 
   await app.register(helmet);
-  await app.register(cors, { origin: env.FRONTEND_ORIGIN, credentials: true });
+  await app.register(cors, { origin: env.FRONTEND_ORIGINS, credentials: true, methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"] });
   await app.register(cookie);
   await app.register(multipart, { limits: { files: 1, fields: 20, fieldSize: 20_000 } });
-  await app.register(rateLimit, { max: 120, timeWindow: "1 minute" });
+  await app.register(rateLimit, { max: 600, timeWindow: "1 minute" });
 
   app.decorateRequest("user", null);
   app.addHook("onRequest", async (req) => {
@@ -47,7 +48,7 @@ export async function buildApp() {
   app.addHook("onRequest", async (req, reply) => {
     const writes = ["POST", "PUT", "PATCH", "DELETE"];
     const origin = req.headers.origin;
-    if (writes.includes(req.method) && origin && origin !== env.FRONTEND_ORIGIN) {
+    if (writes.includes(req.method) && origin && !env.FRONTEND_ORIGINS.includes(origin)) {
       return reply.code(403).send({ error: "forbidden_origin", message: "Request origin not allowed." });
     }
   });
@@ -73,6 +74,7 @@ export async function buildApp() {
 
   await app.register(healthRoutes);
   await app.register(authRoutes);
+  await app.register(uploadRoutes);
   await app.register(editorRoutes);
   await app.register(modelRoutes);
   await app.register(socialRoutes);

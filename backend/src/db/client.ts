@@ -3,5 +3,5 @@ import postgres from "postgres";
 import { env } from "../config/env.js";
 import * as schema from "./schema.js";
 
-export const sql = postgres(env.DATABASE_URL, { max: 10, idle_timeout: 20 });
+export const sql = postgres(env.DATABASE_URL, { max: env.DB_POOL_MAX, idle_timeout: 20, prepare: false });
 export const db = drizzle(sql, { schema });

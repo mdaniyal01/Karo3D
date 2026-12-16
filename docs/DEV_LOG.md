@@ -42,3 +42,12 @@
 - Files are on local disk. Move to object storage (R2/S3) before production.
 - No payments, password reset, email verification, printer queue, challenges or remix.
 - Mesh check is basic (closed edges). Wall thickness, overhangs and supports are not checked.
+
+## 2026-12-16 (Vercel deployment readiness)
+- Storage: driver for S3 compatible buckets (Cloudflare R2). Local disk remains for development.
+- Direct uploads: browsers send large files straight to the bucket with a short-lived signed link (Vercel functions accept only 4.5 MB requests). The API then validates, measures and files them. Keys are tied to the uploading user; temporary copies are deleted.
+- Downloads and previews redirect to short-lived signed links after the permission check. The viewer asks for a signed preview link first.
+- Backend runs as a Vercel serverless function (`backend/api/index.js`, `vercel.json`). Tested over real HTTP locally: production cookie flags (Secure, HttpOnly, SameSite=Lax) and the Origin check work.
+- Website proxies `/api/*` to the backend (rewrite), so cookies are first-party without a custom domain.
+- Rate limits: global limit raised from 120 to 600 per minute, `/auth/me` and `/config` exempt. A 429 on page load looked like being signed out (found in the browser test); the website now retries once.
+- Tests: 46 backend tests (9 against a fake S3 server). Browser run (17 steps) on the production-like setup (proxy + bucket uploads) passed twice with no console errors. One React hydration warning (#418) appeared once in the first run and did not reproduce in later runs.

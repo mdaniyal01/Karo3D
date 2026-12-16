@@ -7,13 +7,16 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { ErrorNote, Loading, Select, TextArea } from "@/components/ui/misc";
 import { ApiError, api } from "@/lib/api";
+import { directUpload, extOfName } from "@/lib/direct-upload";
 import { fileSize } from "@/lib/format";
+import { useDirectUpload } from "@/lib/use-config";
 import { CATEGORIES } from "@/lib/types";
 
 const ACCEPT = ".stl,.3mf,.obj,.glb,.gltf,.step,.stp";
 
 export default function UploadPage() {
   const user = useRequireUser();
+  const direct = useDirectUpload();
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -30,13 +33,22 @@ export default function UploadPage() {
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!file) { setError({ message: "Choose a file to upload.", field: "file" }); return; }
+    if (direct === undefined) return;
     const f = new FormData(e.currentTarget);
-    const body = new FormData();
-    for (const k of ["title", "description", "category", "tags"]) body.append(k, String(f.get(k) ?? ""));
-    body.append("file", file); // file must come after the text fields
+    const fields: Record<string, string> = {};
+    for (const k of ["title", "description", "category", "tags"]) fields[k] = String(f.get(k) ?? "");
     setBusy(true); setError(undefined);
     try {
-      const r = await api<{ model: { slug: string } }>("/models", { method: "POST", body });
+      let r: { model: { slug: string } };
+      if (direct) {
+        const uploadKey = await directUpload(file, "model", extOfName(file.name));
+        r = await api("/models", { method: "POST", body: { ...fields, uploadKey, filename: file.name } });
+      } else {
+        const body = new FormData();
+        for (const [k, v] of Object.entries(fields)) body.append(k, v);
+        body.append("file", file); // file must come after the text fields
+        r = await api("/models", { method: "POST", body });
+      }
       router.push(`/models/${r.model.slug}`);
     } catch (err) {
       setError(err instanceof ApiError ? { message: err.message, field: err.field } : { message: "Upload failed. Try again." });
@@ -73,7 +85,7 @@ export default function UploadPage() {
           <Field label="Tags" name="tags" hint="Separate with commas, up to 10." />
         </div>
         <ErrorNote message={error?.message} />
-        <Button type="submit" disabled={busy}>{busy ? "Uploading and checking…" : "Upload"}</Button>
+        <Button type="submit" disabled={busy || direct === undefined}>{busy ? "Uploading and checking…" : "Upload"}</Button>
       </form>
     </main>
   );

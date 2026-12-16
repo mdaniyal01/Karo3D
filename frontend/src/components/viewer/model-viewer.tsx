@@ -53,7 +53,20 @@ export default function ModelViewer({ src, interactive = true, autoRotate = fals
     let scene: THREE.Group | undefined;
     (async () => {
       try {
-        const res = await fetch(`${API_BASE}${src}`, { credentials: "include" });
+        // With bucket storage the API gives a short-lived signed link (no cookies needed). Otherwise it streams the file.
+        let res: Response | null = null;
+        try {
+          const meta = await fetch(`${API_BASE}${src}-url`, { credentials: "include" });
+          if (meta.ok) {
+            const { url } = (await meta.json()) as { url: string | null };
+            if (url) res = await fetch(url);
+          } else if (meta.status === 404) {
+            throw new Error("No 3D preview is available for this model.");
+          }
+        } catch (e) {
+          if (e instanceof Error && e.message.startsWith("No 3D")) throw e;
+        }
+        res ??= await fetch(`${API_BASE}${src}`, { credentials: "include" });
         if (!res.ok) throw new Error(res.status === 404 ? "No 3D preview is available for this model." : "The 3D preview could not be loaded.");
         const buf = await res.arrayBuffer();
         const gltf = await new GLTFLoader().parseAsync(buf, "");

@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { db } from "../db/client.js";
 import { modelFiles, models, type ModelStats } from "../db/schema.js";
@@ -10,6 +10,7 @@ import { HttpError } from "../lib/http.js";
 import { findModelCard, isOwnerOrAdmin, mustUuid, requireViewableModel } from "../lib/model-queries.js";
 import { processModelFile } from "../lib/process-model.js";
 import { storage } from "../lib/storage.js";
+import { LIMITS, takeUpload } from "../lib/uploads.js";
 
 const n = z.number().finite();
 const vec = z.tuple([n, n, n]);
@@ -32,6 +33,18 @@ const saveSchema = z.object({
 
 const BODY_LIMIT = 80 * 1024 * 1024;
 
+/** The design arrives either inline, or as a JSON file the browser uploaded straight to the bucket. */
+async function readSave(req: FastifyRequest) {
+  const raw = req.body as { uploadKey?: unknown; title?: unknown } | undefined;
+  if (raw && typeof raw.uploadKey === "string") {
+    const buf = await takeUpload(req.user!.id, raw.uploadKey, LIMITS.editor());
+    let inner: unknown;
+    try { inner = JSON.parse(buf.toString("utf8")); } catch { throw new HttpError(400, "The uploaded design could not be read."); }
+    return saveSchema.parse({ ...(inner as object), title: raw.title ?? (inner as { title?: unknown }).title });
+  }
+  return saveSchema.parse(req.body);
+}
+
 async function processSave(body: z.infer<typeof saveSchema>) {
   const stl = Buffer.from(body.stlBase64, "base64");
   if (body.project.objects.length === 0) throw new HttpError(400, "Add at least one shape before saving.");
@@ -43,7 +56,7 @@ async function processSave(body: z.infer<typeof saveSchema>) {
 
 export async function editorRoutes(app: FastifyInstance) {
   app.post("/models/editor", { preHandler: requireUser, bodyLimit: BODY_LIMIT, config: { rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (req, reply) => {
-    const body = saveSchema.parse(req.body);
+    const body = await readSave(req);
     const { stl, project, analysis, preview } = await processSave(body);
     const id = randomUUID();
     const keys = { project: `models/${id}/project.json`, stl: `models/${id}/export.stl`, preview: `models/${id}/preview.glb` };
@@ -73,7 +86,7 @@ export async function editorRoutes(app: FastifyInstance) {
   /** Saving again replaces the project and its exported mesh. The model keeps its id, link and settings. */
   app.put("/models/:id/editor", { preHandler: requireUser, bodyLimit: BODY_LIMIT }, async (req) => {
     const id = mustUuid((req.params as { id: string }).id, "Model");
-    const body = saveSchema.parse(req.body);
+    const body = await readSave(req);
     const [m] = await db.select({ ownerId: models.ownerId, source: models.source }).from(models).where(eq(models.id, id));
     if (!m || m.ownerId !== req.user!.id) throw new HttpError(404, "Model not found.");
     if (m.source !== "editor") throw new HttpError(400, "Only designs made in the studio can be re-saved from the studio.");

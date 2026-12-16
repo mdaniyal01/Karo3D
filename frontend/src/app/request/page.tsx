@@ -7,12 +7,15 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { ErrorNote, Loading, PageShell, TextArea } from "@/components/ui/misc";
 import { ApiError, api } from "@/lib/api";
+import { directUpload, extOfName } from "@/lib/direct-upload";
 import { fileSize } from "@/lib/format";
+import { useDirectUpload } from "@/lib/use-config";
 
 const ACCEPT = ".jpg,.jpeg,.png,.webp,.pdf,.stl,.3mf,.obj,.glb,.gltf,.step,.stp";
 
 export default function RequestPage() {
   const user = useRequireUser();
+  const direct = useDirectUpload();
   const router = useRouter();
   const picker = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<File[]>([]);
@@ -41,9 +44,14 @@ export default function RequestPage() {
       id = r.request.id;
       for (const [i, file] of files.entries()) {
         setProgress(`Uploading file ${i + 1} of ${files.length}…`);
-        const body = new FormData();
-        body.append("file", file);
-        await api(`/requests/${id}/files`, { method: "POST", body });
+        if (direct) {
+          const uploadKey = await directUpload(file, "request", extOfName(file.name));
+          await api(`/requests/${id}/files`, { method: "POST", body: { uploadKey, filename: file.name } });
+        } else {
+          const body = new FormData();
+          body.append("file", file);
+          await api(`/requests/${id}/files`, { method: "POST", body });
+        }
       }
       router.push(`/requests/${id}`);
     } catch (err) {
@@ -79,7 +87,7 @@ export default function RequestPage() {
           <input ref={picker} type="file" multiple accept={ACCEPT} className="sr-only" aria-label="Attach files" onChange={(e) => { setFiles([...files, ...Array.from(e.target.files ?? [])].slice(0, 8)); e.target.value = ""; }} />
         </div>
         <ErrorNote message={error && !error.field ? error.message : undefined} />
-        <Button type="submit" disabled={busy}>{busy ? progress || "Submitting…" : "Submit request"}</Button>
+        <Button type="submit" disabled={busy || direct === undefined}>{busy ? progress || "Submitting…" : "Submit request"}</Button>
       </form>
     </PageShell>
   );

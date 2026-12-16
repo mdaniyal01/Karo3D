@@ -2,7 +2,6 @@ import { randomUUID, createHash } from "node:crypto";
 import { and, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { env } from "../config/env.js";
 import { db } from "../db/client.js";
 import { modelBookmarks, modelFiles, modelLikes, models, users, type ModelStats } from "../db/schema.js";
 import { MODEL_EXTS, extOf, mimeFor, validateContent } from "../lib/files.js";
@@ -11,6 +10,7 @@ import { HttpError } from "../lib/http.js";
 import { processModelFile } from "../lib/process-model.js";
 import { cardSelect, findModelCard, isOwnerOrAdmin, mustUuid, requireViewableModel } from "../lib/model-queries.js";
 import { storage } from "../lib/storage.js";
+import { LIMITS, sendStored, takeUpload } from "../lib/uploads.js";
 
 const slugify = (t: string) => t.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 50) || "model";
 
@@ -46,14 +46,28 @@ function fieldValues(fields: Record<string, unknown>) {
 
 export async function modelRoutes(app: FastifyInstance) {
   app.post("/models", { preHandler: requireUser, config: { rateLimit: { max: 20, timeWindow: "1 minute" } } }, async (req, reply) => {
-    const part = await req.file({ limits: { fileSize: env.MAX_UPLOAD_MB * 1024 * 1024 } });
-    if (!part) throw new HttpError(400, "Choose a file to upload.", "file");
-    const meta = metaSchema.parse(fieldValues(part.fields));
-    const ext = extOf(part.filename);
-    if (!(MODEL_EXTS as readonly string[]).includes(ext)) {
-      throw new HttpError(400, `Unsupported file type. Use ${MODEL_EXTS.join(", ").toUpperCase()}.`, "file");
+    let filename: string;
+    let meta: z.infer<typeof metaSchema>;
+    let buf: Buffer;
+    const allowed = (name: string) => {
+      if (!(MODEL_EXTS as readonly string[]).includes(extOf(name))) {
+        throw new HttpError(400, `Unsupported file type. Use ${MODEL_EXTS.join(", ").toUpperCase()}.`, "file");
+      }
+    };
+    if (req.isMultipart()) {
+      const part = await req.file({ limits: { fileSize: LIMITS.model() } });
+      if (!part) throw new HttpError(400, "Choose a file to upload.", "file");
+      meta = metaSchema.parse(fieldValues(part.fields));
+      filename = part.filename;
+      allowed(filename);
+      buf = await part.toBuffer();
+    } else {
+      const b = metaSchema.extend({ uploadKey: z.string().min(10).max(300), filename: z.string().min(1).max(200) }).parse(req.body);
+      meta = b; filename = b.filename;
+      allowed(filename);
+      buf = await takeUpload(req.user!.id, b.uploadKey, LIMITS.model());
     }
-    const buf = await part.toBuffer();
+    const ext = extOf(filename);
     validateContent(ext, buf);
 
     const { analysis, preview } = processModelFile(ext, buf);
@@ -183,7 +197,7 @@ export async function modelRoutes(app: FastifyInstance) {
     const m = await requireViewableModel(mustUuid(id, "Model"), req.user);
     const [file] = await db.select().from(modelFiles).where(and(eq(modelFiles.modelId, m.id), eq(modelFiles.kind, "preview_glb")));
     if (!file) throw new HttpError(404, "No web preview is available for this model.");
-    return reply.type(mimeFor(file.format)).header("cache-control", "private, max-age=300").send(storage.get(file.storageKey));
+    return sendStored(reply, file.storageKey, { mime: mimeFor(file.format), inline: true, cache: "private, max-age=120" });
   });
 
   /** Original file. Owner, admin, or anyone if the creator allows free download on a viewable model. */
@@ -196,7 +210,6 @@ export async function modelRoutes(app: FastifyInstance) {
     const candidates = await db.select().from(modelFiles).where(and(eq(modelFiles.modelId, m.id), inArray(modelFiles.kind, ["original", "export_stl"])));
     const file = candidates.find((f) => f.kind === "original") ?? candidates[0];
     if (!file) throw new HttpError(404, "File not found.");
-    return reply.type(mimeFor(file.format)).header("content-disposition", `attachment; filename="${m.slug}.${file.format}"`)
-      .header("cache-control", "private, no-store").send(storage.get(file.storageKey));
+    return sendStored(reply, file.storageKey, { mime: mimeFor(file.format), filename: `${m.slug}.${file.format}` });
   });
 }
