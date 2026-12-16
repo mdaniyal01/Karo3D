@@ -7,6 +7,7 @@ import {
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { env } from "../config/env.js";
+import { HttpError } from "./http.js";
 
 /**
  * Private file storage. Files are only served through authorised API routes. With the s3 driver the API
@@ -38,8 +39,16 @@ function localDriver(): Storage {
   return {
     async put(key, data) {
       const full = resolve(key);
-      await mkdir(path.dirname(full), { recursive: true });
-      await writeFile(full, data);
+      try {
+        await mkdir(path.dirname(full), { recursive: true });
+        await writeFile(full, data);
+      } catch (err) {
+        // Serverless hosts such as Vercel have no writable permanent disk.
+        if (["EROFS", "EACCES", "EPERM", "ENOENT"].includes((err as NodeJS.ErrnoException).code ?? "")) {
+          throw new HttpError(503, "File storage is not set up on this server yet, so files cannot be saved.");
+        }
+        throw err;
+      }
     },
     async get(key) { return createReadStream(resolve(key)); },
     read: (key) => readFile(resolve(key)),
