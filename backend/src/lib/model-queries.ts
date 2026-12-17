@@ -8,7 +8,7 @@ export const cardSelect = {
   id: models.id, slug: models.slug, title: models.title, category: models.category, tags: models.tags,
   dimensionsMm: models.dimensionsMm, featured: models.featured, createdAt: models.createdAt, publishedAt: models.publishedAt,
   visibility: models.visibility, status: models.status, allowPrinting: models.allowPrinting, allowDownload: models.allowDownload,
-  hiddenByAdmin: models.hiddenByAdmin,
+  hiddenByAdmin: models.hiddenByAdmin, allowRemix: models.allowRemix,
   ownerUsername: users.username,
   likes: sql<number>`(select count(*)::int from model_likes l where l.model_id = ${models.id})`,
   comments: sql<number>`(select count(*)::int from comments c where c.model_id = ${models.id} and c.deleted_at is null)`,

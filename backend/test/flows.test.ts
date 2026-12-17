@@ -166,6 +166,11 @@ describe("print orders", () => {
     assert.equal((await call("POST", `/admin/orders/${orderId}/quote`, admin, { amountPkr: 3500, note: "PLA, 2 pcs" })).statusCode, 200);
     assert.equal((await call("GET", `/orders/${orderId}`, owner)).statusCode, 404);
     assert.equal((await call("POST", `/orders/${orderId}/approve`, buyer)).statusCode, 200);
+    // production needs a confirmed payment
+    assert.equal((await call("POST", `/admin/orders/${orderId}/status`, admin, { status: "printing" })).statusCode, 400);
+    const pay = await call("POST", "/payments", buyer, { orderId, method: "bank_transfer", reference: "TX-100200" });
+    assert.equal(pay.statusCode, 201, pay.body);
+    assert.equal((await call("POST", `/admin/payments/${pay.json().payment.id}`, admin, { action: "confirm" })).statusCode, 200);
     for (const s of ["printing", "quality_check", "dispatched", "delivered"]) {
       assert.equal((await call("POST", `/admin/orders/${orderId}/status`, admin, { status: s })).statusCode, 200);
     }

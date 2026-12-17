@@ -15,6 +15,9 @@ import { modelRoutes } from "./routes/models.js";
 import { notificationRoutes } from "./routes/notifications.js";
 import { orderRoutes } from "./routes/orders.js";
 import { uploadRoutes } from "./routes/uploads.js";
+import { paymentRoutes } from "./routes/payments.js";
+import { challengeRoutes } from "./routes/challenges.js";
+import { manufacturingRoutes } from "./routes/manufacturing.js";
 import { requestRoutes } from "./routes/requests.js";
 import { socialRoutes } from "./routes/social.js";
 import { healthRoutes } from "./routes/health.js";
@@ -80,6 +83,9 @@ export async function buildApp() {
   await app.register(socialRoutes);
   await app.register(requestRoutes);
   await app.register(orderRoutes);
+  await app.register(paymentRoutes);
+  await app.register(manufacturingRoutes);
+  await app.register(challengeRoutes);
   await app.register(notificationRoutes);
   await app.register(adminRoutes);
 

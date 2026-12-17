@@ -8,6 +8,7 @@ import { requireAdmin, requireUser } from "../lib/guards.js";
 import { HttpError } from "../lib/http.js";
 import { findModelCard, canView, mustUuid } from "../lib/model-queries.js";
 import { notifyAdmins, notifyUser } from "../lib/notify.js";
+import { hasPaymentCover } from "../lib/payment-gate.js";
 
 export const ORDER_STATUSES = ["requested", "quoted", "approved", "printing", "quality_check", "dispatched", "delivered", "cancelled", "rejected"] as const;
 type OrderStatus = (typeof ORDER_STATUSES)[number];
@@ -126,9 +127,13 @@ export async function orderRoutes(app: FastifyInstance) {
 
   app.post("/admin/orders/:id/status", { preHandler: requireAdmin }, async (req) => {
     const o = await getOrderFor((req.params as { id: string }).id, req.user!);
-    const body = z.object({ status: z.enum(["printing", "quality_check", "dispatched", "delivered", "cancelled", "rejected"]), note: z.string().trim().max(1000).optional() }).parse(req.body);
+    const body = z.object({ status: z.enum(["printing", "quality_check", "dispatched", "delivered", "cancelled", "rejected"]), note: z.string().trim().max(1000).optional(), skipPaymentCheck: z.boolean().optional() }).parse(req.body);
     if (["printing", "quality_check", "dispatched", "delivered"].includes(body.status) && !["approved", "printing", "quality_check", "dispatched"].includes(o.status)) {
       throw new HttpError(400, "The customer must approve the quotation before production.");
+    }
+    if (body.status === "printing" && o.status === "approved") {
+      if (body.skipPaymentCheck) await audit(req.user!.id, "order.skip_payment_check", "order", o.id);
+      else if (!(await hasPaymentCover({ orderId: o.id }))) throw new HttpError(400, "No confirmed payment yet. Confirm the customer's payment first, or skip the check for this order.");
     }
     await move(o, body.status, req.user!.id, body.note);
     await audit(req.user!.id, "order.status", "order", o.id, { from: o.status, to: body.status });

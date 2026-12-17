@@ -9,6 +9,7 @@ import { requireAdmin, requireUser } from "../lib/guards.js";
 import { HttpError } from "../lib/http.js";
 import { mustUuid } from "../lib/model-queries.js";
 import { notifyAdmins, notifyUser } from "../lib/notify.js";
+import { hasPaymentCover } from "../lib/payment-gate.js";
 import { audit } from "../lib/audit.js";
 import { storage } from "../lib/storage.js";
 import { LIMITS, sendStored, takeUpload } from "../lib/uploads.js";
@@ -166,10 +167,14 @@ export async function requestRoutes(app: FastifyInstance) {
     const r = await getRequestFor((req.params as { id: string }).id, req.user!);
     const body = z.object({
       status: z.enum(REQUEST_STATUSES), note: z.string().trim().max(1000).optional(),
-      quotedAmountPkr: z.number().int().min(1).max(10_000_000).optional(), quoteNote: z.string().trim().max(1000).optional(),
+      quotedAmountPkr: z.number().int().min(1).max(10_000_000).optional(), quoteNote: z.string().trim().max(1000).optional(), skipPaymentCheck: z.boolean().optional(),
     }).parse(req.body);
     if (body.status === "quotation_sent" && body.quotedAmountPkr === undefined && r.quotedAmountPkr === null) {
       throw new HttpError(400, "Enter the quoted amount before sending a quotation.", "quotedAmountPkr");
+    }
+    if (body.status === "manufacturing" && r.status !== "manufacturing") {
+      if (body.skipPaymentCheck) await audit(req.user!.id, "request.skip_payment_check", "request", r.id);
+      else if (!(await hasPaymentCover({ requestId: r.id }))) throw new HttpError(400, "No confirmed payment yet. Confirm the customer's payment first, or skip the check for this request.");
     }
     const extra: Partial<typeof customRequests.$inferInsert> = {};
     if (body.quotedAmountPkr !== undefined) extra.quotedAmountPkr = body.quotedAmountPkr;

@@ -6,6 +6,7 @@ import { adminActions, models, reports, sessions, users } from "../db/schema.js"
 import { audit } from "../lib/audit.js";
 import { requireAdmin } from "../lib/guards.js";
 import { HttpError } from "../lib/http.js";
+import { createResetLink } from "../lib/reset.js";
 import { cardSelect, mustUuid } from "../lib/model-queries.js";
 
 export async function adminRoutes(app: FastifyInstance) {
@@ -45,6 +46,15 @@ export async function adminRoutes(app: FastifyInstance) {
     if (body.status === "suspended") await db.delete(sessions).where(eq(sessions.userId, id));
     await audit(req.user!.id, "user.update", "user", id, body);
     return { ok: true };
+  });
+
+  /** For when email is not set up: the admin sends the link to the user (for example on WhatsApp). */
+  app.post("/admin/users/:id/reset-link", { preHandler: requireAdmin }, async (req) => {
+    const id = mustUuid((req.params as { id: string }).id, "User");
+    const [u] = await db.select({ id: users.id }).from(users).where(eq(users.id, id));
+    if (!u) throw new HttpError(404, "User not found.");
+    await audit(req.user!.id, "user.reset_link", "user", id);
+    return { url: await createResetLink(id) };
   });
 
   app.get("/admin/models", { preHandler: requireAdmin }, async (req) => {

@@ -14,7 +14,7 @@ export async function boot(extraEnv: Record<string, string> = {}) {
   const { sql, db } = await import("../src/db/client.js");
   const { migrate } = await import("drizzle-orm/postgres-js/migrator");
   await migrate(db, { migrationsFolder: "./drizzle" });
-  await sql`truncate users, materials cascade`;
+  await sql`truncate users, materials, printers, settings cascade`;
   const app = await buildApp();
   return { app, sql };
 }

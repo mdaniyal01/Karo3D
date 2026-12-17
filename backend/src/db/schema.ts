@@ -1,5 +1,5 @@
 import {
-  bigint, boolean, date, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, uuid,
+  bigint, boolean, date, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid,
 } from "drizzle-orm/pg-core";
 
 export const userRole = pgEnum("user_role", ["user", "designer", "admin"]);
@@ -23,6 +23,10 @@ export const requestStatus = pgEnum("request_status", [
 export const orderStatus = pgEnum("order_status", [
   "requested", "quoted", "approved", "printing", "quality_check", "dispatched", "delivered", "cancelled", "rejected",
 ]);
+export const paymentMethod = pgEnum("payment_method", ["bank_transfer", "jazzcash", "easypaisa", "cash_on_delivery"]);
+export const paymentStatus = pgEnum("payment_status", ["pending", "confirmed", "rejected", "refunded"]);
+export const printerStatus = pgEnum("printer_status", ["active", "maintenance", "offline"]);
+export const printJobStatus = pgEnum("print_job_status", ["queued", "printing", "completed", "failed", "cancelled"]);
 export const reportStatus = pgEnum("report_status", ["open", "resolved", "dismissed"]);
 
 export type ModelStats = {
@@ -77,6 +81,8 @@ export const models = pgTable("models", {
   stats: jsonb("stats").$type<ModelStats | null>(),
   featured: boolean("featured").notNull().default(false),
   hiddenByAdmin: boolean("hidden_by_admin").notNull().default(false),
+  allowRemix: boolean("allow_remix").notNull().default(false),
+  remixOfId: uuid("remix_of_id"),
   publishedAt: timestamp("published_at", { withTimezone: true }),
   tags: text("tags").array().notNull().default([]),
   ...timestamps,
@@ -226,5 +232,91 @@ export const adminActions = pgTable("admin_actions", {
   targetType: text("target_type").notNull(),
   targetId: text("target_id").notNull(),
   meta: jsonb("meta"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const settings = pgTable("settings", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const payments = pgTable("payments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  customerId: uuid("customer_id").notNull().references(() => users.id, { onDelete: "restrict" }),
+  orderId: uuid("order_id").references(() => printOrders.id, { onDelete: "restrict" }),
+  requestId: uuid("request_id").references(() => customRequests.id, { onDelete: "restrict" }),
+  amountPkr: integer("amount_pkr").notNull(),
+  method: paymentMethod("method").notNull(),
+  reference: text("reference").notNull(),
+  note: text("note"),
+  status: paymentStatus("status").notNull().default("pending"),
+  reviewedBy: uuid("reviewed_by").references(() => users.id, { onDelete: "set null" }),
+  reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+  reviewNote: text("review_note"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("payments_order_idx").on(t.orderId), index("payments_request_idx").on(t.requestId), index("payments_status_idx").on(t.status)]);
+
+export const printers = pgTable("printers", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull().unique(),
+  model: text("model"),
+  status: printerStatus("status").notNull().default("active"),
+  materials: text("materials").array().notNull().default([]),
+  colors: text("colors").array().notNull().default([]),
+  buildVolume: text("build_volume"),
+  notes: text("notes"),
+  ...timestamps,
+});
+
+export const printJobs = pgTable("print_jobs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  printerId: uuid("printer_id").references(() => printers.id, { onDelete: "set null" }),
+  orderId: uuid("order_id").references(() => printOrders.id, { onDelete: "set null" }),
+  requestId: uuid("request_id").references(() => customRequests.id, { onDelete: "set null" }),
+  title: text("title").notNull(),
+  status: printJobStatus("status").notNull().default("queued"),
+  estimatedMinutes: integer("estimated_minutes"),
+  estimatedGrams: integer("estimated_grams"),
+  actualGrams: integer("actual_grams"),
+  failureReason: text("failure_reason"),
+  notes: text("notes"),
+  startedAt: timestamp("started_at", { withTimezone: true }),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+  ...timestamps,
+}, (t) => [index("print_jobs_status_idx").on(t.status), index("print_jobs_printer_idx").on(t.printerId)]);
+
+export const challenges = pgTable("challenges", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  title: text("title").notNull(),
+  brief: text("brief").notNull(),
+  prize: text("prize"),
+  startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+  endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+  winnerSubmissionId: uuid("winner_submission_id"),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const challengeSubmissions = pgTable("challenge_submissions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  challengeId: uuid("challenge_id").notNull().references(() => challenges.id, { onDelete: "cascade" }),
+  modelId: uuid("model_id").notNull().references(() => models.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("challenge_submissions_challenge_idx").on(t.challengeId), uniqueIndex("challenge_submissions_user_uq").on(t.challengeId, t.userId)]);
+
+export const challengeVotes = pgTable("challenge_votes", {
+  submissionId: uuid("submission_id").notNull().references(() => challengeSubmissions.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.submissionId, t.userId] })]);
+
+/** Stores a hash of the reset token, never the token itself. */
+export const passwordResets = pgTable("password_resets", {
+  id: text("id").primaryKey(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  usedAt: timestamp("used_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

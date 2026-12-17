@@ -8,7 +8,8 @@ import { MODEL_EXTS, extOf, mimeFor, validateContent } from "../lib/files.js";
 import { requireUser } from "../lib/guards.js";
 import { HttpError } from "../lib/http.js";
 import { processModelFile } from "../lib/process-model.js";
-import { cardSelect, findModelCard, isOwnerOrAdmin, mustUuid, requireViewableModel } from "../lib/model-queries.js";
+import { canView, cardSelect, findModelCard, isOwnerOrAdmin, mustUuid, requirePublicModel, requireViewableModel } from "../lib/model-queries.js";
+import { notifyUser } from "../lib/notify.js";
 import { storage } from "../lib/storage.js";
 import { LIMITS, sendStored, takeUpload } from "../lib/uploads.js";
 
@@ -33,6 +34,7 @@ const patchSchema = z.object({
   allowDownload: z.enum(["none", "free"]).optional(),
   allowPrinting: z.enum(["none", "owner_only", "anyone"]).optional(),
   licence: z.string().trim().max(60).optional(),
+  allowRemix: z.boolean().optional(),
 });
 
 function fieldValues(fields: Record<string, unknown>) {
@@ -146,7 +148,7 @@ export async function modelRoutes(app: FastifyInstance) {
     const m = await requireViewableModel(ref, req.user);
     const [detail] = await db.select({
       description: models.description, licence: models.licence, stats: models.stats, source: models.source,
-      ownerDisplayName: users.displayName,
+      ownerDisplayName: users.displayName, remixOfId: models.remixOfId,
     }).from(models).innerJoin(users, eq(users.id, models.ownerId)).where(eq(models.id, m.id)).limit(1);
     const files = await db.select({ kind: modelFiles.kind, format: modelFiles.format, sizeBytes: modelFiles.sizeBytes })
       .from(modelFiles).where(eq(modelFiles.modelId, m.id));
@@ -157,7 +159,13 @@ export async function modelRoutes(app: FastifyInstance) {
       liked = !!l; bookmarked = !!b;
     }
     const owner = isOwnerOrAdmin(m, req.user);
+    let remixOf: { slug: string; title: string; ownerUsername: string } | null = null;
+    if (detail?.remixOfId) {
+      const origin = await findModelCard(detail.remixOfId);
+      if (origin && canView(origin, req.user)) remixOf = { slug: origin.slug, title: origin.title, ownerUsername: origin.ownerUsername };
+    }
     return {
+      remixOf,
       model: { ...m, ...detail },
       files: files.filter((f) => owner || f.kind === "preview_glb").map((f) => ({ ...f })),
       viewer: { liked, bookmarked, isOwner: req.user?.username === m.ownerUsername, isAdmin: req.user?.role === "admin" },
@@ -174,10 +182,58 @@ export async function modelRoutes(app: FastifyInstance) {
     for (const k of ["title", "description", "category", "visibility", "allowDownload", "allowPrinting", "licence"] as const) {
       if (body[k] !== undefined) (set as Record<string, unknown>)[k] = body[k] === "" ? null : body[k];
     }
+    if (body.allowRemix !== undefined) set.allowRemix = body.allowRemix;
     if (body.tags) set.tags = parseTags(body.tags.join(","));
     if (body.visibility === "public" && !existing.publishedAt) set.publishedAt = new Date();
     await db.update(models).set(set).where(eq(models.id, id));
     return { model: await findModelCard(id) };
+  });
+
+  /** Makes a private copy for the current user, crediting the original. Only when the creator allows remixing. */
+  app.post("/models/:id/remix", { preHandler: requireUser, config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, async (req, reply) => {
+    const m = await requirePublicModel(mustUuid((req.params as { id: string }).id, "Model"));
+    if (!m.allowRemix) throw new HttpError(403, "The creator has not allowed remixing this model.");
+    const [src] = await db.select().from(models).where(eq(models.id, m.id));
+    const files = await db.select().from(modelFiles).where(eq(modelFiles.modelId, m.id));
+    if (!src) throw new HttpError(404, "Model not found.");
+    const id = randomUUID();
+    const out: { kind: "original" | "project" | "export_stl" | "preview_glb"; format: string; key: string; buf: Buffer }[] = [];
+    let processed: ReturnType<typeof processModelFile>;
+    if (src.source === "upload") {
+      const orig = files.find((f) => f.kind === "original");
+      if (!orig) throw new HttpError(404, "The source file is not available.");
+      const buf = await storage.read(orig.storageKey);
+      processed = processModelFile(orig.format, buf);
+      out.push({ kind: "original", format: orig.format, key: `models/${id}/original.${orig.format}`, buf });
+    } else {
+      const proj = files.find((f) => f.kind === "project"), stl = files.find((f) => f.kind === "export_stl");
+      if (!proj || !stl) throw new HttpError(404, "The source design is not available.");
+      const stlBuf = await storage.read(stl.storageKey);
+      processed = processModelFile("stl", stlBuf);
+      out.push({ kind: "project", format: "json", key: `models/${id}/project.json`, buf: await storage.read(proj.storageKey) });
+      out.push({ kind: "export_stl", format: "stl", key: `models/${id}/export.stl`, buf: stlBuf });
+    }
+    if (processed.preview) out.push({ kind: "preview_glb", format: processed.preview.format, key: `models/${id}/preview.${processed.preview.format}`, buf: processed.preview.buf });
+    const a = processed.analysis;
+    const stats: ModelStats = { unit: a.unit, triangles: a.triangles, closedMesh: a.closedMesh, openEdges: a.openEdges, warnings: a.warnings };
+    const title = `Remix of ${m.title}`.slice(0, 120);
+    try {
+      for (const f of out) await storage.put(f.key, f.buf);
+      await db.transaction(async (tx) => {
+        await tx.insert(models).values({
+          id, ownerId: req.user!.id, slug: `${slugify(title)}-${id.slice(0, 6)}`, title, category: src.category, tags: src.tags, licence: src.licence,
+          source: src.source, status: "ready", dimensionsMm: a.dimensionsMm, stats, remixOfId: src.id,
+        });
+        await tx.insert(modelFiles).values(out.map((f) => ({ modelId: id, kind: f.kind, format: f.format, storageKey: f.key, sizeBytes: f.buf.length })));
+      });
+    } catch (err) {
+      await Promise.all(out.map((f) => storage.remove(f.key).catch(() => {})));
+      throw err;
+    }
+    if (src.ownerId !== req.user!.id) {
+      await notifyUser(src.ownerId, { title: `@${req.user!.username} remixed ${m.title}`, link: `/models/${m.slug}` });
+    }
+    return reply.code(201).send({ model: await findModelCard(id) });
   });
 
   app.delete("/models/:id", { preHandler: requireUser }, async (req) => {
