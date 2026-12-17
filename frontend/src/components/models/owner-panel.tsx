@@ -23,7 +23,7 @@ export function OwnerPanel({ model, onSaved }: { model: ModelDetail; onSaved: ()
         body: {
           title: String(f.get("title")), description: String(f.get("description")), category: String(f.get("category")),
           tags: String(f.get("tags")).split(","), visibility: f.get("visibility"), allowDownload: f.get("allowDownload"),
-          allowPrinting: f.get("allowPrinting"), licence: String(f.get("licence")),
+          allowPrinting: f.get("allowPrinting"), licence: String(f.get("licence")), allowRemix: f.get("allowRemix") === "true",
         },
       });
       setMsg({ ok: true, text: "Saved." });
@@ -68,6 +68,10 @@ export function OwnerPanel({ model, onSaved }: { model: ModelDetail; onSaved: ()
           <option value="none">Nobody</option>
           <option value="owner_only">Only you</option>
           <option value="anyone">Anyone (appears in Marketplace if public)</option>
+        </Select>
+        <Select label="Remixing" name="allowRemix" defaultValue={String(model.allowRemix)}>
+          <option value="false">Not allowed</option>
+          <option value="true">Others may remix (they get a copy of your original file, with credit to you)</option>
         </Select>
         <Field label="Licence" name="licence" defaultValue={model.licence ?? ""} hint="For example: personal use only, CC BY 4.0, all rights reserved." />
         {msg && (msg.ok ? <p role="status" className="text-sm text-accent">{msg.text}</p> : <ErrorNote message={msg.text} />)}

@@ -7,7 +7,7 @@ import { useRequireAdmin } from "@/components/auth/auth-provider";
 import { Loading } from "@/components/ui/misc";
 
 const links = [
-  ["/admin", "Overview"], ["/admin/requests", "Requests"], ["/admin/orders", "Print orders"], ["/admin/models", "Models"],
+  ["/admin", "Overview"], ["/admin/requests", "Requests"], ["/admin/orders", "Print orders"], ["/admin/payments", "Payments"], ["/admin/manufacturing", "Manufacturing"], ["/admin/finance", "Finance"], ["/admin/models", "Models"], ["/admin/challenges", "Challenges"],
   ["/admin/users", "Users"], ["/admin/reports", "Reports"], ["/admin/materials", "Materials"], ["/admin/audit", "Audit log"],
 ] as const;
 

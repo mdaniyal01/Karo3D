@@ -2,6 +2,7 @@
 
 import { useParams } from "next/navigation";
 import { useState } from "react";
+import { QueueButton } from "@/components/admin/queue-button";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Badge, ErrorNote, Loading, Select, TextArea } from "@/components/ui/misc";
@@ -70,6 +71,7 @@ export default function AdminRequest() {
           <TextArea label="Message to customer" name="note" className="min-h-20" hint="Shown in their timeline and notification." />
           {msg && (msg.ok ? <p role="status" className="text-sm text-accent">{msg.text}</p> : <ErrorNote message={msg.text} />)}
           <Button type="submit" disabled={busy} className="w-full">{busy ? "Saving…" : "Save and notify"}</Button>
+          {["approved", "manufacturing"].includes(r.status) && <QueueButton target={{ requestId: r.id }} />}
         </form>
       </div>
     </>

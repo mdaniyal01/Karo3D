@@ -4,7 +4,7 @@ export type ModelCardData = {
   createdAt: string; publishedAt: string | null;
   visibility: "private" | "unlisted" | "public"; status: string;
   allowPrinting: "none" | "owner_only" | "anyone"; allowDownload: "none" | "free";
-  hiddenByAdmin: boolean; ownerUsername: string; likes: number; comments: number; hasPreview: boolean;
+  hiddenByAdmin: boolean; allowRemix: boolean; ownerUsername: string; likes: number; comments: number; hasPreview: boolean;
 };
 
 export type ModelStats = { unit: string; triangles: number | null; closedMesh: boolean | null; openEdges: number | null; warnings: string[] };

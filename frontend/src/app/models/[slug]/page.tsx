@@ -18,6 +18,7 @@ type Detail = {
   model: ModelDetail;
   files: { kind: string; format: string; sizeBytes: number }[];
   viewer: { liked: boolean; bookmarked: boolean; isOwner: boolean; isAdmin: boolean };
+  remixOf: { slug: string; title: string; ownerUsername: string } | null;
 };
 
 export default function ModelPage() {
@@ -39,7 +40,7 @@ export default function ModelPage() {
     );
   }
 
-  const { model: m, viewer, files } = data;
+  const { model: m, viewer, files, remixOf } = data;
   const original = files.find((f) => f.kind === "original");
   const canDownload = viewer.isOwner || viewer.isAdmin || m.allowDownload === "free";
   const canPrint = viewer.isOwner || m.allowPrinting === "anyone";
@@ -50,6 +51,15 @@ export default function ModelPage() {
     setMsg(undefined);
     try { await api(`/models/${m.id}/${kind}`, { method: on ? "DELETE" : "POST" }); reload(); }
     catch (e) { setMsg(errorMessage(e)); }
+  }
+
+  async function remix() {
+    if (!user) { router.push("/login"); return; }
+    setMsg(undefined);
+    try {
+      const r = await api<{ model: { slug: string } }>(`/models/${m.id}/remix`, { method: "POST" });
+      router.push(`/models/${r.model.slug}`);
+    } catch (e) { setMsg(errorMessage(e)); }
   }
 
   async function share() {
@@ -88,6 +98,7 @@ export default function ModelPage() {
             </div>
             <h1 className="mt-3 text-2xl font-semibold tracking-tight">{m.title}</h1>
             <p className="mt-1 text-sm text-fg-muted">by <Link href={`/u/${m.ownerUsername}`} className="text-fg hover:text-accent">@{m.ownerUsername}</Link>{m.publishedAt && <> · {dateShort(m.publishedAt)}</>}</p>
+            {remixOf && <p className="mt-2 text-sm text-fg-muted">Remixed from <Link href={`/models/${remixOf.slug}`} className="text-fg hover:text-accent">{remixOf.title}</Link> by @{remixOf.ownerUsername}</p>}
             {m.description && <p className="mt-4 whitespace-pre-wrap text-sm leading-relaxed text-fg-muted">{m.description}</p>}
             {m.tags.length > 0 && <p className="mt-3 flex flex-wrap gap-2 text-sm text-fg-subtle">{m.tags.map((t) => <Link key={t} href={`/explore?q=${t}`} className="hover:text-accent">#{t}</Link>)}</p>}
           </div>
@@ -100,6 +111,7 @@ export default function ModelPage() {
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={() => toggle("like", viewer.liked)} disabled={!isPublic} aria-pressed={viewer.liked}>{viewer.liked ? "Liked" : "Like"} · {m.likes}</Button>
             <Button variant="secondary" onClick={() => toggle("bookmark", viewer.bookmarked)} disabled={!isPublic} aria-pressed={viewer.bookmarked}>{viewer.bookmarked ? "Saved" : "Save"}</Button>
+            {m.allowRemix && isPublic && !viewer.isOwner && <Button variant="secondary" onClick={remix}>Remix</Button>}
             <Button variant="ghost" onClick={share}>Share</Button>
             {user && !viewer.isOwner && isPublic && <Button variant="ghost" onClick={report} disabled={reported}>{reported ? "Reported" : "Report"}</Button>}
           </div>

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useRequireUser } from "@/components/auth/auth-provider";
 import { Button } from "@/components/ui/button";
 import { Badge, ErrorNote, Loading, PageShell } from "@/components/ui/misc";
+import { PaymentPanel } from "@/components/payments/payment-panel";
 import { StatusTimeline } from "@/components/ui/status-timeline";
 import { api, errorMessage } from "@/lib/api";
 import { pkr } from "@/lib/format";
@@ -47,6 +48,7 @@ export default function OrderPage() {
           ) : o.status === "requested" ? (
             <p className="rounded-panel border border-line bg-surface-1 p-5 text-sm text-fg-muted">We are reviewing your model and will send a quotation here. You will get a notification.</p>
           ) : null}
+          <PaymentPanel target={{ orderId: o.id }} status={o.status} amount={o.quotedAmountPkr} />
           <section>
             <h2 className="font-medium">Delivery</h2>
             <p className="mt-2 whitespace-pre-wrap text-sm text-fg-muted">{o.deliveryAddress}</p>

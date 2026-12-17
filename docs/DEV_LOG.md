@@ -51,3 +51,18 @@
 - Website proxies `/api/*` to the backend (rewrite), so cookies are first-party without a custom domain.
 - Rate limits: global limit raised from 120 to 600 per minute, `/auth/me` and `/config` exempt. A 429 on page load looked like being signed out (found in the browser test); the website now retries once.
 - Tests: 46 backend tests (9 against a fake S3 server). Browser run (17 steps) on the production-like setup (proxy + bucket uploads) passed twice with no console errors. One React hydration warning (#418) appeared once in the first run and did not reproduce in later runs.
+
+## 2026-12-17 (remaining modules)
+- Payments (manual, suits Pakistan): customer submits transaction ID after approving a quotation; admin verifies and confirms, rejects or refunds. Production start is blocked without a confirmed payment (cash on delivery counts; an admin can skip the check, which is logged). Admin sets the payment instructions customers see. Finance page: confirmed revenue, refunds, pending, by month and by method, progress toward PKR 1 crore.
+- Manufacturing: printers (status, materials, colours, build volume), print queue and jobs (start, complete, fail with reason, requeue, cancel), one running job per printer, estimated finish time, filament used, failure rate. Completing a job moves the linked order or request to quality check and notifies the customer.
+- Challenges: admin creates; users enter one public model each; votes (not for own entry); winner chosen after the end and notified.
+- Remix: creator opts in per model. The remixer gets a private copy with credit shown on the new model page; the creator is notified. Note: allowing remix hands the remixer a copy of the original file.
+- Password reset by email (Resend, optional) with one-hour single-use links that also end all sessions; change password; admin can generate a reset link to share by hand (for example on WhatsApp).
+- Vercel backend build now applies database migrations automatically.
+- Tests: 65 backend tests pass (new: payments, manufacturing, challenges, remix, passwords). Browser run of 23 steps passed twice on the production-like setup (proxy), no console errors, no rate-limit rejections.
+- The earlier React hydration warning (#418) was traced: Playwright's screenshot adds an inline `caret-color` style to inputs, which differs from the server HTML if a screenshot happens before hydration. It is a test artefact, not an app bug. Reproduced 1 in 12 with screenshots, 0 in 8 without.
+
+### Still not built
+- Online payment gateway, creator earnings and payouts, business expenses in finance.
+- Email verification. Print partner network. Reviews. Text, sketch, extrude, fillet and chamfer in the studio. 3MF/STEP preview. Wall thickness and support analysis.
+- Server-rendered model pages (SEO, link previews). Object storage must be configured (R2) before uploads work on Vercel.

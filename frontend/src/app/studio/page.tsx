@@ -1,8 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { useRequireUser } from "@/components/auth/auth-provider";
+import { useAuth, useRequireUser } from "@/components/auth/auth-provider";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { api, errorMessage } from "@/lib/api";
 import { ModelCard } from "@/components/models/model-card";
 import { LinkButton } from "@/components/ui/button";
 import { Badge, EmptyState, ErrorNote, Loading, PageShell, Tabs } from "@/components/ui/misc";
@@ -10,7 +14,7 @@ import { dateShort, pkr } from "@/lib/format";
 import type { ModelCardData } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 
-type Tab = "models" | "saved" | "requests" | "orders";
+type Tab = "models" | "saved" | "requests" | "orders" | "account";
 
 function Models({ path, empty }: { path: string; empty: React.ReactNode }) {
   const { data, error, loading } = useApi<{ models: ModelCardData[] }>(path);
@@ -45,6 +49,34 @@ function Rows({ path, base, field, labelsKey, empty }: { path: string; base: str
   );
 }
 
+function Account() {
+  const { logout } = useAuth();
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    if (f.get("newPassword") !== f.get("confirm")) { setError("The two new passwords do not match."); return; }
+    setBusy(true); setError(undefined);
+    try {
+      await api("/auth/change-password", { method: "POST", body: { currentPassword: String(f.get("currentPassword")), newPassword: String(f.get("newPassword")) } });
+      await logout().catch(() => {});
+      router.push("/login");
+    } catch (err) { setError(errorMessage(err)); setBusy(false); }
+  }
+  return (
+    <form onSubmit={submit} className="flex max-w-sm flex-col gap-4">
+      <h2 className="font-medium">Change password</h2>
+      <Field label="Current password" name="currentPassword" type="password" autoComplete="current-password" required />
+      <Field label="New password" name="newPassword" type="password" autoComplete="new-password" required minLength={8} hint="At least 8 characters. You will be signed out everywhere." />
+      <Field label="Repeat the new password" name="confirm" type="password" autoComplete="new-password" required />
+      <ErrorNote message={error} />
+      <div><Button type="submit" disabled={busy}>{busy ? "Saving…" : "Change password"}</Button></div>
+    </form>
+  );
+}
+
 export default function StudioPage() {
   const user = useRequireUser();
   const [tab, setTab] = useState<Tab>("models");
@@ -54,11 +86,12 @@ export default function StudioPage() {
     <PageShell title="My Studio" description={`Signed in as @${user.username}`}
       actions={<div className="flex gap-2"><LinkButton href="/create/upload">Upload a model</LinkButton><LinkButton href="/request" variant="secondary">Request a creation</LinkButton></div>}>
       <Tabs value={tab} onChange={setTab} tabs={[
-        { id: "models", label: "My models" }, { id: "saved", label: "Saved" }, { id: "requests", label: "My requests" }, { id: "orders", label: "My orders" },
+        { id: "models", label: "My models" }, { id: "saved", label: "Saved" }, { id: "requests", label: "My requests" }, { id: "orders", label: "My orders" }, { id: "account", label: "Account" },
       ]} />
       {tab === "models" && <Models path="/models/mine" empty={<>Upload a file to add your first model. Drafts and private models appear here too.</>} />}
       {tab === "saved" && <Models path="/models/saved" empty={<>Models you save from Explore appear here.</>} />}
       {tab === "requests" && <Rows path="/requests/mine" base="/requests" field="requests" labelsKey="labels" empty={<>Requests for custom designs appear here, with their status and quotation.</>} />}
+      {tab === "account" && <Account />}
       {tab === "orders" && <Rows path="/orders/mine" base="/orders" field="orders" labelsKey="labels" empty={<>Print orders appear here. Open a model that allows printing and choose Print this model.</>} />}
     </PageShell>
   );

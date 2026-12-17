@@ -52,6 +52,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           <Field label="Password" name="password" type="password" required minLength={isSignup ? 8 : undefined}
             autoComplete={isSignup ? "new-password" : "current-password"}
             hint={isSignup ? "At least 8 characters." : undefined} />
+          {!isSignup && <p className="-mt-2 text-sm"><Link href="/forgot-password" className="text-fg-muted underline underline-offset-4 hover:text-accent">Forgot your password?</Link></p>}
           {formError && <p role="alert" className="rounded-control border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger">{formError}</p>}
           <Button type="submit" disabled={pending} className="mt-2">
             {pending ? "Please wait…" : isSignup ? "Create account" : "Sign in"}

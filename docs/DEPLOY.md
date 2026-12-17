@@ -30,7 +30,7 @@ Keep the bucket private. Do not enable public access or a public domain.
 | `S3_ACCESS_KEY_ID` | from the R2 token |
 | `S3_SECRET_ACCESS_KEY` | from the R2 token |
 
-Optional: `MAX_UPLOAD_MB` (default 100). `NODE_ENV` and `VERCEL` are set by Vercel itself.
+Optional: `MAX_UPLOAD_MB` (default 100). `RESEND_API_KEY` and `MAIL_FROM` (for example `Karo3D <no-reply@yourdomain.com>`) turn on password reset emails through Resend; without them admins create reset links by hand from the Users page. `NODE_ENV` and `VERCEL` are set by Vercel itself.
 The backend project must be publicly reachable. If opening its URL shows a Vercel login page, turn off Deployment Protection for it (Settings, Deployment Protection).
 
 ## 3. Website project environment variables
@@ -42,7 +42,7 @@ The backend project must be publicly reachable. If opening its URL shows a Verce
 Both are read at build time, so redeploy after changing them.
 
 ## 4. Database
-Tables are created by `npm run db:migrate` run from your computer with `DATABASE_URL` in `backend/.env`. Run it again after pulling any change that adds a migration. Make the first admin the same way: `npm run make-admin -- you@example.com`.
+The backend build applies pending migrations by itself (`vercel.json` runs `node dist/db/migrate.js` after the build), so a deploy always brings the database up to date first. For local work run `npm run db:migrate`. Make the first admin from your computer with `DATABASE_URL` in `backend/.env`: `npm run make-admin -- you@example.com`.
 
 ## 5. Check it works
 1. `https://YOUR-WEBSITE.vercel.app/api/health` shows `{"status":"ok"}`, and `/api/health/db` too.

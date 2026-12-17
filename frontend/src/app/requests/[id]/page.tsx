@@ -5,6 +5,7 @@ import { Suspense, useState } from "react";
 import { useRequireUser } from "@/components/auth/auth-provider";
 import { Button } from "@/components/ui/button";
 import { Badge, ErrorNote, Loading, PageShell } from "@/components/ui/misc";
+import { PaymentPanel } from "@/components/payments/payment-panel";
 import { StatusTimeline } from "@/components/ui/status-timeline";
 import { API_BASE, api, errorMessage } from "@/lib/api";
 import { fileSize, pkr } from "@/lib/format";
@@ -50,6 +51,7 @@ function Inner() {
               {canApprove && <div className="mt-4 flex gap-3"><Button disabled={busy} onClick={() => act("approve")}>Approve quotation</Button></div>}
             </section>
           )}
+          <PaymentPanel target={{ requestId: r.id }} status={r.status} amount={r.quotedAmountPkr} />
           <section>
             <h2 className="font-medium">Your request</h2>
             <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-fg-muted">{r.description}</p>

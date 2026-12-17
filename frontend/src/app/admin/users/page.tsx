@@ -35,6 +35,10 @@ export default function AdminUsers() {
               <Td><Badge tone={u.status === "suspended" ? "danger" : "neutral"}>{u.status}</Badge></Td><Td>{dateShort(u.createdAt)}</Td>
               <Td>{u.id === me?.id ? <span className="text-fg-subtle">You</span> : (
                 <span className="flex gap-2">
+                  <Button variant="ghost" className="h-8 px-3" onClick={async () => {
+                    try { const r = await api<{ url: string }>(`/admin/users/${u.id}/reset-link`, { method: "POST" }); window.prompt("Send this one-hour password reset link to the user (copy it):", r.url); }
+                    catch (e) { setErr(errorMessage(e)); }
+                  }}>Reset link</Button>
                   <Button variant="secondary" className="h-8 px-3" onClick={() => set(u.id, { status: u.status === "active" ? "suspended" : "active" })}>{u.status === "active" ? "Suspend" : "Reactivate"}</Button>
                   <select aria-label={`Role for ${u.username}`} value={u.role} onChange={(e) => set(u.id, { role: e.target.value })} className="h-8 rounded-control border border-line-strong bg-surface-1 px-2 text-sm">
                     <option value="user">user</option><option value="designer">designer</option><option value="admin">admin</option>

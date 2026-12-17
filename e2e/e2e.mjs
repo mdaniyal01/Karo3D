@@ -7,7 +7,7 @@ const results = [];
 const problems = [];
 const step = async (name, fn) => {
   try { await fn(); results.push(`PASS ${name}`); }
-  catch (e) { results.push(`FAIL ${name}: ${String(e.message).split("\n")[0]}`); await page.screenshot({ path: `shots/fail-${results.length}.png` }).catch(() => {}); }
+  catch (e) { results.push(`FAIL ${name}: ${String(e.message).split("\n")[0]}`); await page.screenshot({ caret: "initial", path: `shots/fail-${results.length}.png` }).catch(() => {}); }
 };
 
 const cube = (s) => {
@@ -21,10 +21,10 @@ const cube = (s) => {
 const browser = await pw.launch({ executablePath: await chromium.executablePath(), args: [...chromium.args, "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"], headless: true });
 const ctx = await browser.newContext({ viewport: { width: 1360, height: 860 } });
 const page = await ctx.newPage();
-page.on("pageerror", (e) => problems.push("pageerror: " + e.message));
+page.on("pageerror", (e) => problems.push("pageerror @ " + page.url() + ": " + e.message.slice(0, 60)));
 page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) problems.push("console: " + m.text().slice(0, 200)); });
 
-await step("home page renders", async () => { await page.goto(WEB); await page.getByRole("heading", { name: /Turn an idea/ }).waitFor(); await page.screenshot({ path: "shots/home.png" }); });
+await step("home page renders", async () => { await page.goto(WEB); await page.getByRole("heading", { name: /Turn an idea/ }).waitFor(); await page.screenshot({ caret: "initial", path: "shots/home.png" }); });
 
 await step("signup then land in studio", async () => {
   await page.goto(WEB + "/signup");
@@ -51,7 +51,7 @@ await step("upload STL, see model page with 3D canvas", async () => {
   await page.getByText("Yes (basic check)").waitFor();
   await page.locator("canvas").first().waitFor({ timeout: 15000 });
   await page.waitForTimeout(1500);
-  await page.screenshot({ path: "shots/model-private.png" });
+  await page.screenshot({ caret: "initial", path: "shots/model-private.png" });
 });
 
 await step("publish and allow printing", async () => {
@@ -65,7 +65,7 @@ await step("explore and marketplace list it", async () => {
   await page.goto(WEB + "/explore");
   await page.getByRole("heading", { name: "Test Cube" }).waitFor();
   await page.waitForTimeout(2500);
-  await page.screenshot({ path: "shots/explore.png" });
+  await page.screenshot({ caret: "initial", path: "shots/explore.png" });
   await page.goto(WEB + "/marketplace");
   await page.getByRole("heading", { name: "Test Cube" }).waitFor();
   await page.goto(WEB + "/explore?q=calibration");
@@ -116,7 +116,7 @@ await step("admin sees real counts", async () => {
   await page.goto(WEB + "/admin");
   await page.getByText("Needs your attention").waitFor();
   await page.getByText("New requests").waitFor();
-  await page.screenshot({ path: "shots/admin.png" });
+  await page.screenshot({ caret: "initial", path: "shots/admin.png" });
 });
 
 await step("admin sends quotation for the order", async () => {
@@ -149,6 +149,121 @@ await step("customer sees quotation and notification, approves", async () => {
   await page.getByText(/Quotation ready: Test Cube/).waitFor();
 });
 
+
+await step("customer approves the print quotation and submits payment details", async () => {
+  await page.goto(WEB + "/studio");
+  await page.getByRole("tab", { name: "My orders" }).click();
+  await page.getByText("Test Cube").click();
+  await page.waitForURL(/\/orders\/[0-9a-f-]{36}/);
+  await page.getByRole("button", { name: "Approve quotation" }).click();
+  await page.getByText("Submit payment details").waitFor();
+  await page.getByLabel("Transaction ID or reference").fill("HBL-77001122");
+  await page.getByRole("button", { name: "Submit payment details" }).click();
+  await page.getByText("Waiting for verification").first().waitFor();
+});
+
+await step("admin sets payment instructions, confirms payment, finance shows revenue", async () => {
+  await page.goto(WEB + "/admin/payments");
+  await page.getByLabel("What customers see when they pay").fill("HBL 1234-5678, Title: Karo3D");
+  await page.getByRole("button", { name: "Save instructions" }).click();
+  await page.getByText("Saved.").waitFor();
+  await page.getByRole("button", { name: "Confirm" }).click();
+  await page.getByText("No payments here").waitFor();
+  await page.goto(WEB + "/admin/finance");
+  await page.getByText("PKR 3,500").first().waitFor();
+  await page.screenshot({ caret: "initial", path: "shots/finance.png" });
+});
+
+await step("production: queue the order, add a printer, start and complete the job", async () => {
+  await page.goto(WEB + "/admin/orders");
+  await page.getByRole("link", { name: "Test Cube" }).click();
+  await page.waitForURL(/admin\/orders\/[0-9a-f-]{36}/);
+  await page.getByRole("button", { name: "Mark as Printing" }).click();
+  await page.getByText("Moved to Printing.").waitFor();
+  await page.getByRole("button", { name: "Add to print queue" }).click();
+  await page.getByRole("link", { name: "Open manufacturing" }).click();
+  await page.getByText("No printers yet").waitFor();
+  await page.getByLabel("Name", { exact: true }).fill("Bambu P1S");
+  await page.getByLabel("Materials").fill("PLA, PETG");
+  await page.getByRole("button", { name: "Add printer" }).click();
+  await page.getByRole("cell", { name: /Bambu P1S/ }).waitFor();
+  await page.getByLabel("Printer for Test Cube").selectOption({ label: "Bambu P1S" });
+  await page.getByRole("button", { name: "Start" }).click();
+  await page.getByRole("cell", { name: "Test Cube" }).first().waitFor();
+  page.once("dialog", (d) => d.accept("42"));
+  await page.getByRole("button", { name: "Complete" }).click();
+  await page.getByText("42 g").first().waitFor({ timeout: 10000 }).catch(() => {});
+  await page.screenshot({ caret: "initial", path: "shots/manufacturing.png" });
+  await page.goto(WEB + "/admin/orders");
+  await page.getByRole("link", { name: "Test Cube" }).click();
+  await page.waitForURL(/admin\/orders\/[0-9a-f-]{36}/);
+  await page.getByText("Print job completed").waitFor();
+});
+
+await step("admin creates a challenge, creator enters, page shows entry", async () => {
+  await page.goto(WEB + "/admin/challenges");
+  const dt = (h) => new Date(Date.now() + h * 3600_000 - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+  await page.getByLabel("Title").fill("Design a futuristic desk lamp");
+  await page.getByLabel("Brief").fill("Design a futuristic desk lamp that prints without supports.");
+  await page.getByLabel("Starts").fill(dt(-2));
+  await page.getByLabel("Ends").fill(dt(48));
+  await page.getByLabel("Prize").fill("PKR 5,000 print credit");
+  await page.getByRole("button", { name: "Create challenge" }).click();
+  await page.getByRole("cell", { name: "Design a futuristic desk lamp" }).waitFor();
+  await page.goto(WEB + "/challenges");
+  await page.getByRole("heading", { name: "Design a futuristic desk lamp" }).click();
+  await page.getByLabel("Enter one of your public models").selectOption({ label: "Test Cube" });
+  await page.getByRole("button", { name: "Enter", exact: true }).click();
+  await page.getByText("You have entered this challenge.").waitFor();
+  await page.screenshot({ caret: "initial", path: "shots/challenge.png" });
+});
+
+let slug = "";
+await step("creator allows remix; another user remixes and sees credit", async () => {
+  await page.goto(WEB + "/explore");
+  await page.getByRole("heading", { name: "Test Cube" }).click();
+  await page.waitForURL(/\/models\//);
+  slug = page.url().split("/models/")[1];
+  await page.getByLabel("Remixing").selectOption("true");
+  await page.getByRole("button", { name: "Save settings" }).click();
+  await page.getByText("Saved.").waitFor();
+  const ctx2 = await browser.newContext({ viewport: { width: 1360, height: 860 } });
+  const p2 = await ctx2.newPage();
+  await p2.goto(WEB + "/signup");
+  await p2.getByLabel("Email").fill("second@example.com");
+  await p2.getByLabel("Username").fill("second");
+  await p2.getByLabel("Password").fill("password123");
+  await p2.locator("form button[type=submit]").click();
+  await p2.waitForURL("**/studio");
+  await p2.goto(WEB + "/models/" + slug);
+  await p2.getByRole("button", { name: "Remix" }).click();
+  await p2.getByRole("heading", { name: "Remix of Test Cube" }).waitFor();
+  await p2.getByText("Remixed from").waitFor();
+  await ctx2.close();
+});
+
+await step("admin makes a reset link, user sets a new password and signs in", async () => {
+  await page.goto(WEB + "/admin/users");
+  let link = "";
+  page.once("dialog", (d) => { link = d.defaultValue(); d.accept(); });
+  await page.getByRole("row", { name: /@second/ }).getByRole("button", { name: "Reset link" }).click();
+  await page.waitForTimeout(800);
+  if (!link.includes("/reset-password?token=")) throw new Error("no reset link: " + link);
+  const ctx3 = await browser.newContext();
+  const p3 = await ctx3.newPage();
+  await p3.goto(link);
+  await p3.getByLabel("New password").fill("a brand new pass");
+  await p3.getByLabel("Repeat the password").fill("a brand new pass");
+  await p3.getByRole("button", { name: "Change password" }).click();
+  await p3.getByText("Your password has been changed").waitFor();
+  await p3.goto(WEB + "/login");
+  await p3.getByLabel("Email").fill("second@example.com");
+  await p3.getByLabel("Password").fill("a brand new pass");
+  await p3.locator("form button[type=submit]").click();
+  await p3.waitForURL("**/studio");
+  await ctx3.close();
+});
+
 await step("3D studio: add shapes, join, export-ready, save", async () => {
   await page.goto(WEB + "/create/studio");
   await page.locator("canvas").first().waitFor({ timeout: 15000 });
@@ -160,7 +275,7 @@ await step("3D studio: add shapes, join, export-ready, save", async () => {
   await page.locator("ul button", { hasText: "Combined" }).waitFor();
   await page.getByLabel("Design title").fill("E2E bracket");
   await page.waitForTimeout(800);
-  await page.screenshot({ path: "shots/studio.png" });
+  await page.screenshot({ caret: "initial", path: "shots/studio.png" });
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await page.getByText("Saved to your studio.").waitFor({ timeout: 20000 });
   await page.getByRole("link", { name: "Open model page" }).click();
@@ -178,7 +293,7 @@ await step("mobile layout has no sideways scroll", async () => {
   const mp = await m.newPage();
   await mp.goto(WEB + "/explore"); await mp.waitForTimeout(1500);
   const overflow = await mp.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
-  await mp.screenshot({ path: "shots/mobile-explore.png" });
+  await mp.screenshot({ caret: "initial", path: "shots/mobile-explore.png" });
   await mp.goto(WEB); const o2 = await mp.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
   if (overflow || o2) throw new Error("horizontal overflow on mobile");
 });

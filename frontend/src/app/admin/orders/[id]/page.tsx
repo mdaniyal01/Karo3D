@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
+import { QueueButton } from "@/components/admin/queue-button";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Badge, ErrorNote, Loading, TextArea } from "@/components/ui/misc";
@@ -89,6 +90,7 @@ export default function AdminOrder() {
               {NEXT[o.status]!.map((s) => <Button key={s} disabled={busy} className="w-full" onClick={() => run("status", { status: s }, `Moved to ${labels[s]}.`)}>Mark as {labels[s]}</Button>)}
             </div>
           )}
+          {["approved", "printing"].includes(o.status) && <QueueButton target={{ orderId: o.id }} />}
           {!["delivered", "cancelled", "rejected"].includes(o.status) && (
             <Button variant="ghost" disabled={busy} className="w-full text-danger hover:text-danger" onClick={() => window.confirm("Decline this order?") && run("status", { status: "rejected", note: "We are unable to print this model." }, "Order declined.")}>Decline order</Button>
           )}
