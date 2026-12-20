@@ -6,7 +6,7 @@ import type { ModelCardData } from "@/lib/types";
 
 export function ModelCard({ m, showStatus = false }: { m: ModelCardData; showStatus?: boolean }) {
   return (
-    <article className="group overflow-hidden rounded-panel border border-line bg-surface-1 transition-colors hover:border-line-strong">
+    <article className="group overflow-hidden rounded-panel border border-line bg-surface-1 transition-[border-color,transform,box-shadow] duration-300 hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-[0_12px_40px_-18px_var(--accent-glow)]">
       <Link href={`/models/${m.slug}`} className="block">
         <div className="aspect-[4/3] border-b border-line bg-surface-1">
           {m.hasPreview ? (

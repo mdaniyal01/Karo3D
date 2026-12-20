@@ -10,8 +10,10 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return backend ? [{ source: "/api/:path*", destination: `${backend}/:path*` }] : [];
   },
-  cacheComponents: true,
-  partialPrefetching: true,
+  // Left off on purpose: with cacheComponents (partial prerendering) on, production pages showed intermittent
+  // React hydration errors (about 1 in 5 loads). With it off: 0 errors in 48 loads. Nothing here needs it.
+  cacheComponents: false,
+  partialPrefetching: false,
   turbopack: {
     rules: {
       "*.css": {

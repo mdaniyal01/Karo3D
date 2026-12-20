@@ -19,7 +19,7 @@ export function SiteHeader() {
     <header className="sticky top-0 z-40 border-b border-line bg-bg/90 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-[1280px] items-center gap-6 px-4 sm:px-6">
         <Link href="/" aria-label="Karo3D home" className="shrink-0">
-          <Image src="/brand/karo3d-logo.png" alt="Karo3D" width={1200} height={400} className="h-8 w-auto" priority />
+          <Image src="/brand/karo3d-logo.png" alt="Karo3D" width={1200} height={400} className="h-8 w-auto mix-blend-lighten" priority />
         </Link>
 
         <nav aria-label="Main" className="hidden items-center gap-1 xl:flex">

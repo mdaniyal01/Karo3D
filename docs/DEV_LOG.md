@@ -66,3 +66,10 @@
 - Online payment gateway, creator earnings and payouts, business expenses in finance.
 - Email verification. Print partner network. Reviews. Text, sketch, extrude, fillet and chamfer in the studio. 3MF/STEP preview. Wall thickness and support analysis.
 - Server-rendered model pages (SEO, link previews). Object storage must be configured (R2) before uploads work on Vercel.
+
+## 2026-12-18 (visual upgrade)
+- Home page rebuilt: 3D hero where a vase prints layer by layer (layer counter, hot end, glowing print front, drag to rotate), five-step "idea to object" timeline, three paths with tilt and pointer light, live boolean demo (join, cut out, overlap) using the same code as the studio, use cases, a real community feed (or an honest empty state), closing call to action, new footer. No invented numbers or testimonials.
+- Motion: scroll reveals (content visible if scripts fail), page fade-in on navigation, button and card hover states. All respect "reduce motion".
+- Performance: 3D scenes only render while on screen; phones and low-core machines get a lighter model and lower pixel ratio; pixel ratio drops automatically if the frame rate falls.
+- Found and fixed: intermittent React hydration errors in production (about 1 in 5 page loads). Cause: `cacheComponents` (partial prerendering) from the starter template. Turned off: 0 errors in 48 loads, 23 browser steps pass.
+- Fixed: `useFrame` used outside the Canvas in the boolean demo; logo had a black box (blend mode); grey slab before the use-case grid revealed.

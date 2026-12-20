@@ -24,7 +24,7 @@ const page = await ctx.newPage();
 page.on("pageerror", (e) => problems.push("pageerror @ " + page.url() + ": " + e.message.slice(0, 60)));
 page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) problems.push("console: " + m.text().slice(0, 200)); });
 
-await step("home page renders", async () => { await page.goto(WEB); await page.getByRole("heading", { name: /Turn an idea/ }).waitFor(); await page.screenshot({ caret: "initial", path: "shots/home.png" }); });
+await step("home page renders", async () => { await page.goto(WEB); await page.getByRole("heading", { name: /Turn an idea/ }).waitFor(); await page.screenshot({ caret: "initial", path: "shots/home.png" }); await page.goto("about:blank"); });
 
 await step("signup then land in studio", async () => {
   await page.goto(WEB + "/signup");

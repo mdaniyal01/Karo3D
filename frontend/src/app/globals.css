@@ -15,6 +15,7 @@
   --accent: #8be31f;
   --accent-strong: #a3f03c;
   --accent-ink: #0c1403;
+  --accent-glow: rgba(139, 227, 31, 0.35);
   --danger: #ff6b5e;
   --warn: #f2b84b;
   color-scheme: dark;
@@ -45,6 +46,46 @@
   input, select, textarea { color: var(--fg); }
   input::placeholder, textarea::placeholder { color: var(--fg-subtle); }
   select option { background: var(--surface-2); color: var(--fg); }
+}
+
+@layer components {
+  /* faint engineering grid, used behind hero and closing sections */
+  .blueprint {
+    background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size: 56px 56px;
+    -webkit-mask-image: radial-gradient(ellipse 75% 65% at 50% 35%, #000 25%, transparent 100%);
+    mask-image: radial-gradient(ellipse 75% 65% at 50% 35%, #000 25%, transparent 100%);
+  }
+  .chrome-text {
+    background: linear-gradient(180deg, #ffffff 0%, #c4cacf 52%, #7f878e 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .accent-text {
+    background: linear-gradient(95deg, #b6f55a 0%, var(--accent) 55%, #5fc10a 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .reveal { opacity: 0; transform: translateY(20px); transition: opacity 0.75s cubic-bezier(0.2, 0.7, 0.2, 1), transform 0.75s cubic-bezier(0.2, 0.7, 0.2, 1); transition-delay: var(--d, 0ms); }
+  .reveal.is-visible { opacity: 1; transform: none; }
+  .fade-in-once { animation: fade-up 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: var(--d, 0ms); }
+  .page-enter { animation: fade-up 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  .spot::after {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 0.25s;
+    background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), var(--accent-glow), transparent 65%);
+  }
+  .spot:hover::after { opacity: 0.35; }
+  .draw-line { stroke-dasharray: 1; stroke-dashoffset: 1; }
+  .is-visible .draw-line, .draw-line.is-visible { animation: draw 1.4s 0.2s cubic-bezier(0.4, 0, 0.2, 1) forwards; }
+  .pulse-dot { animation: pulse-dot 1.8s ease-in-out infinite; }
+}
+
+@keyframes fade-up { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes pulse-dot { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal { opacity: 1; transform: none; transition: none; }
+  .fade-in-once, .page-enter, .pulse-dot { animation: none; }
+  .draw-line { stroke-dashoffset: 0; animation: none; }
 }
 
 html { background: var(--bg); }
