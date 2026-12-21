@@ -73,3 +73,13 @@
 - Performance: 3D scenes only render while on screen; phones and low-core machines get a lighter model and lower pixel ratio; pixel ratio drops automatically if the frame rate falls.
 - Found and fixed: intermittent React hydration errors in production (about 1 in 5 page loads). Cause: `cacheComponents` (partial prerendering) from the starter template. Turned off: 0 errors in 48 loads, 23 browser steps pass.
 - Fixed: `useFrame` used outside the Canvas in the boolean demo; logo had a black box (blend mode); grey slab before the use-case grid revealed.
+
+## 2026-12-19 (premium pass, loading page to last page)
+- Intro splash: plain HTML (paints with the first frame). The hexagon draws, the logo shines in, and the progress is real: it finishes only after the page and fonts have loaded (minimum about 1.5 s). Skipped for repeat page loads in the same session and for people who prefer reduced motion (checked in a browser). If scripts never run, it removes itself after 9 s.
+- Route progress line across the top while changing pages. Branded spinner and shimmer skeletons instead of "Loading…" text. Custom 404 and error pages.
+- Header gets a stronger blur and border after scrolling.
+- Sign in and sign up: split screen with a live 3D cut and honest reasons to join.
+- Explore: search with icon, category chips, sort switch, skeleton grid, staggered card entrance.
+- Model page: viewer controls (auto rotate, wireframe, reset view, fullscreen) and a real size read-out. Studio: icons on the toolbar and a status bar (object count, selected size, grid). Request form: four numbered sections and a "what happens next" panel. Admin numbers count up. Page headers share one banner with the blueprint grid.
+- Found while reviewing: the request page promised "message us", which is not built. Wording corrected. "1 likes" now reads "1 like".
+- Browser run: 23 steps pass, no console errors. Not tested: real GPUs, phones, Safari, Firefox.

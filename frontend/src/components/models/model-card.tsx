@@ -20,8 +20,8 @@ export function ModelCard({ m, showStatus = false }: { m: ModelCardData; showSta
           <p className="mt-0.5 truncate text-sm text-fg-muted">by @{m.ownerUsername}</p>
           <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-fg-subtle">
             <span>{dims(m.dimensionsMm)}</span>
-            <span>· {m.likes} likes</span>
-            <span>· {m.comments} comments</span>
+            <span>· {m.likes} {m.likes === 1 ? "like" : "likes"}</span>
+            <span>· {m.comments} {m.comments === 1 ? "comment" : "comments"}</span>
           </div>
           <div className="mt-3 flex flex-wrap gap-1.5">
             {showStatus && <Badge tone={m.visibility === "public" ? "accent" : "neutral"}>{m.visibility === "public" ? "Public" : m.visibility === "unlisted" ? "Unlisted" : "Private"}</Badge>}

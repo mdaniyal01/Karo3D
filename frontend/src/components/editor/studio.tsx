@@ -10,6 +10,7 @@ import { api, errorMessage } from "@/lib/api";
 import { directUpload } from "@/lib/direct-upload";
 import { useDirectUpload } from "@/lib/use-config";
 import type { GizmoMode } from "./editor-scene";
+import { Ico } from "./icons";
 import { baseSize, bytesToBase64, centred, combine, deserialize, exportStl, serialize, sizeOf, type CsgOp, type EObj, type Kind, type ProjectJson, type Vec3 } from "./geometry";
 
 const Scene = dynamic(() => import("./editor-scene"), { ssr: false, loading: () => <div className="flex h-full items-center justify-center text-sm text-fg-subtle">Loading 3D workspace…</div> });
@@ -24,7 +25,7 @@ const round = (n: number) => Math.round(n * 100) / 100;
 let counter = 0;
 const uid = () => `o${Date.now().toString(36)}${(counter++).toString(36)}`;
 
-const iconBtn = "h-9 rounded-control border border-line-strong bg-surface-2 px-3 text-sm hover:bg-surface-3 disabled:pointer-events-none disabled:opacity-40";
+const iconBtn = "inline-flex h-9 items-center justify-center gap-1.5 rounded-control border border-line-strong bg-surface-2 px-3 text-sm hover:bg-surface-3 disabled:pointer-events-none disabled:opacity-40";
 const numInput = "h-8 w-full rounded-control border border-line-strong bg-surface-1 px-2 text-sm outline-none focus:border-accent";
 
 export default function Studio() {
@@ -177,18 +178,18 @@ export default function Studio() {
   const toolbar = (
     <div className="flex flex-wrap items-center gap-2 border-b border-line bg-surface-1 px-3 py-2">
       <input aria-label="Design title" value={title} onChange={(e) => setTitle(e.target.value)} className="h-9 w-48 rounded-control border border-line-strong bg-bg px-3 text-sm outline-none focus:border-accent" />
-      <button className={iconBtn} onClick={undo} disabled={!hist.past.length} title="Undo (Ctrl+Z)">Undo</button>
-      <button className={iconBtn} onClick={redo} disabled={!hist.future.length} title="Redo (Ctrl+Shift+Z)">Redo</button>
+      <button className={iconBtn} onClick={undo} disabled={!hist.past.length} title="Undo (Ctrl+Z)" aria-label="Undo">{Ico.undo}<span className="hidden xl:inline">Undo</span></button>
+      <button className={iconBtn} onClick={redo} disabled={!hist.future.length} title="Redo (Ctrl+Shift+Z)" aria-label="Redo">{Ico.redo}<span className="hidden xl:inline">Redo</span></button>
       <span className="mx-1 h-5 w-px bg-line" />
       {(["translate", "rotate", "scale"] as const).map((m, i) => (
-        <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)} title={`${m} (${"WER"[i]})`} className={`${iconBtn} ${mode === m ? "!border-accent !text-accent" : ""}`}>{m === "translate" ? "Move" : m === "rotate" ? "Rotate" : "Scale"}</button>
+        <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)} title={`${m} (${"WER"[i]})`} aria-label={m === "translate" ? "Move" : m === "rotate" ? "Rotate" : "Scale"} className={`${iconBtn} ${mode === m ? "!border-accent !text-accent" : ""}`}>{m === "translate" ? Ico.move : m === "rotate" ? Ico.rotate : Ico.scale}<span className="hidden xl:inline">{m === "translate" ? "Move" : m === "rotate" ? "Rotate" : "Scale"}</span></button>
       ))}
       <span className="mx-1 h-5 w-px bg-line" />
-      <button className={iconBtn} onClick={duplicate} disabled={!sel.length}>Duplicate</button>
-      <button className={iconBtn} onClick={remove} disabled={!sel.length}>Delete</button>
+      <button className={iconBtn} onClick={duplicate} disabled={!sel.length} title="Duplicate (Ctrl+D)" aria-label="Duplicate">{Ico.copy}<span className="hidden xl:inline">Duplicate</span></button>
+      <button className={iconBtn} onClick={remove} disabled={!sel.length} title="Delete" aria-label="Delete">{Ico.trash}<span className="hidden xl:inline">Delete</span></button>
       <div className="ml-auto flex flex-wrap items-center gap-2">
         <button role="switch" aria-checked={pro} onClick={() => setPro(!pro)} className={`${iconBtn} ${pro ? "!border-accent !text-accent" : ""}`}>{pro ? "Pro mode" : "Beginner mode"}</button>
-        <button className={iconBtn} onClick={download} disabled={!objs.length}>Export STL</button>
+        <button className={iconBtn} onClick={download} disabled={!objs.length} aria-label="Export STL">{Ico.download}<span className="hidden sm:inline">Export STL</span></button>
         <Button onClick={save} disabled={busy || direct === undefined}>{busy ? "Saving…" : modelId ? "Save changes" : "Save"}</Button>
       </div>
     </div>
@@ -206,11 +207,11 @@ export default function Studio() {
       <div className="grid flex-1 lg:grid-cols-[220px_1fr_280px]">
         <aside className="order-2 space-y-6 border-line p-4 lg:order-1 lg:border-r">
           <section>
-            <h2 className="mb-2 text-sm font-medium">Add a shape</h2>
+            <h2 className="mb-2 font-mono text-[11px] uppercase tracking-wider text-fg-subtle">Add a shape</h2>
             <div className="grid grid-cols-2 gap-2">{SHAPES.map((s) => <button key={s.kind} onClick={() => addShape(s)} className={iconBtn}>{s.label}</button>)}</div>
           </section>
           <section>
-            <h2 className="mb-2 text-sm font-medium">Combine</h2>
+            <h2 className="mb-2 font-mono text-[11px] uppercase tracking-wider text-fg-subtle">Combine</h2>
             <p className="mb-2 text-xs text-fg-subtle">Select two or more shapes (Shift+click). For Cut, the first selected shape is kept and the others are removed from it.</p>
             <div className="flex flex-wrap gap-2">
               <button className={iconBtn} disabled={sel.length < 2} onClick={() => doCombine("union")}>Join</button>
@@ -219,7 +220,7 @@ export default function Studio() {
             </div>
           </section>
           <section>
-            <h2 className="mb-2 text-sm font-medium">Objects ({objs.length})</h2>
+            <h2 className="mb-2 font-mono text-[11px] uppercase tracking-wider text-fg-subtle">Objects ({objs.length})</h2>
             {objs.length === 0 ? <p className="text-xs text-fg-subtle">Nothing yet. Add a shape to begin.</p> : (
               <ul className="space-y-1">
                 {objs.map((o) => (
@@ -234,15 +235,20 @@ export default function Studio() {
           </details>
         </aside>
 
-        <div className="order-1 h-[55vh] min-h-80 bg-bg lg:order-2 lg:h-auto">
+        <div className="relative order-1 h-[55vh] min-h-80 bg-bg lg:order-2 lg:h-auto">
           {loadingModel ? <div className="flex h-full items-center justify-center text-sm text-fg-muted">Opening your design…</div> : (
             <Scene objects={objs} selectedIds={sel} mode={mode} ortho={pro && ortho} snap={{ on: pro && snapOn, move: 5, rotate: 15, scale: 0.1 }}
               onSelect={onSelect} onTransformEnd={(id, t) => patch(id, t)} />
           )}
+          <div className="pointer-events-none absolute bottom-3 left-3 flex flex-wrap gap-2 font-mono text-[11px] text-fg-muted">
+            <span className="rounded-control border border-line-strong bg-bg/70 px-2 py-1 backdrop-blur">{objs.length} {objs.length === 1 ? "object" : "objects"}</span>
+            {selected && <span className="rounded-control border border-line-strong bg-bg/70 px-2 py-1 backdrop-blur">{selected.name} · {sizeOf(selected).map((v) => round(v)).join(" × ")} mm</span>}
+            <span className="rounded-control border border-line-strong bg-bg/70 px-2 py-1 backdrop-blur">grid 10 mm · Y up</span>
+          </div>
         </div>
 
         <aside className="order-3 space-y-4 border-line p-4 lg:border-l">
-          <h2 className="text-sm font-medium">Properties</h2>
+          <h2 className="font-mono text-[11px] uppercase tracking-wider text-fg-subtle">Properties</h2>
           {!selected ? <p className="text-sm text-fg-subtle">{sel.length > 1 ? `${sel.length} shapes selected.` : "Select a shape to edit it."}</p> : (
             <div className="space-y-4">
               <label className="block text-sm">Name<input className={`${numInput} mt-1`} value={selected.name} onChange={(e) => patch(selected.id, { name: e.target.value }, `name-${selected.id}`)} /></label>

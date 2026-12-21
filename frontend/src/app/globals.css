@@ -83,10 +83,44 @@
 @keyframes pulse-dot { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
 
 @media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .splash, .shimmer::after, .float-slow { animation: none; }
   .reveal { opacity: 1; transform: none; transition: none; }
   .fade-in-once, .page-enter, .pulse-dot { animation: none; }
   .draw-line { stroke-dashoffset: 0; animation: none; }
 }
+
+@layer components {
+  /* ---- intro splash ---- */
+  .splash { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; overflow: hidden; background: var(--bg); animation: splash-exit 0.7s cubic-bezier(0.7, 0, 0.2, 1) 9s forwards; }
+  html.splash-done .splash { animation: splash-exit 0.75s cubic-bezier(0.7, 0, 0.2, 1) 0s forwards; }
+  html.no-splash .splash, html.splash-gone .splash { display: none; }
+  .splash-glow { position: absolute; width: 60vmin; height: 60vmin; border-radius: 9999px; background: radial-gradient(circle, var(--accent-glow) 0%, transparent 65%); opacity: 0.55; animation: glow-pulse 3.2s ease-in-out infinite; }
+  .splash-ring { position: absolute; width: min(78vmin, 640px); aspect-ratio: 1; animation: ring-spin 30s linear infinite; opacity: 0.7; }
+  .splash-center { position: relative; display: flex; flex-direction: column; align-items: center; }
+  .splash-hex { position: absolute; top: -64px; width: 96px; height: 96px; overflow: visible; }
+  .splash-hex path { fill: none; stroke: var(--accent); stroke-width: 1.4; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1.3s 0.1s cubic-bezier(0.4, 0, 0.2, 1) forwards; filter: drop-shadow(0 0 6px var(--accent-glow)); }
+  .splash-logo { position: relative; margin-top: 52px; width: min(320px, 70vw); opacity: 0; animation: logo-in 0.9s 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) forwards; }
+  .splash-logo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.55) 50%, transparent 65%); transform: translateX(-120%); mix-blend-mode: overlay; animation: shine 1.3s 1.1s ease-in-out forwards; pointer-events: none; }
+  .splash-bar { margin-top: 34px; width: min(260px, 60vw); height: 2px; background: var(--line); border-radius: 9999px; overflow: hidden; }
+  .splash-bar i { display: block; height: 100%; background: var(--accent); box-shadow: 0 0 12px var(--accent-glow); transform-origin: left; transform: scaleX(0); }
+  .splash-meta { margin-top: 14px; font-family: var(--font-mono), monospace; font-size: 11px; letter-spacing: 0.08em; color: var(--fg-subtle); }
+  .splash-corner { position: absolute; width: 22px; height: 22px; border-color: var(--line-strong); opacity: 0; animation: fade-up 0.8s 0.3s both; }
+  .shimmer { position: relative; overflow: hidden; background: var(--surface-1); }
+  .shimmer::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.05), transparent); animation: shimmer 1.6s infinite; }
+  .float-slow { animation: float 6s ease-in-out infinite; }
+}
+
+@keyframes splash-exit { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(0 0 100% 0); visibility: hidden; } }
+@keyframes glow-pulse { 0%, 100% { transform: scale(0.92); opacity: 0.4; } 50% { transform: scale(1.08); opacity: 0.7; } }
+@keyframes ring-spin { to { transform: rotate(360deg); } }
+@keyframes logo-in { from { opacity: 0; transform: translateY(10px) scale(0.96); filter: blur(6px); } to { opacity: 1; transform: none; filter: blur(0); } }
+@keyframes shine { to { transform: translateX(120%); } }
+@keyframes shimmer { to { transform: translateX(100%); } }
+@keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+
+html { scroll-behavior: smooth; }
+* { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
 
 html { background: var(--bg); }
 

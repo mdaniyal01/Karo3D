@@ -98,7 +98,7 @@ await step("place a print order", async () => {
 
 await step("submit a custom request with an image", async () => {
   await page.goto(WEB + "/request");
-  await page.getByLabel("What do you want made?").fill("Moon lamp with name");
+  await page.getByLabel("Title", { exact: true }).fill("Moon lamp with name");
   await page.getByLabel("Describe it").fill("A moon shaped bedside lamp with the name Ayesha on it, about 15 cm tall.");
   const png = Buffer.concat([Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]), Buffer.alloc(40)]);
   await page.setInputFiles("input[aria-label='Attach files']", { name: "ref.png", mimeType: "image/png", buffer: png });

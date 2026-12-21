@@ -80,10 +80,11 @@ export default function ModelPage() {
     <main className="mx-auto max-w-[1280px] px-4 py-8 sm:px-6">
       <div className="grid gap-8 lg:grid-cols-[1fr_380px]">
         <div className="min-w-0">
-          <div className="aspect-[16/10] overflow-hidden rounded-panel border border-line">
-            {m.hasPreview ? <LazyViewer src={`/models/${m.id}/preview`} autoRotate /> : (
+          <div className="relative aspect-[16/10] overflow-hidden rounded-panel border border-line bg-[radial-gradient(ellipse_at_50%_30%,#171c20_0%,#0e1012_75%)] shadow-[0_30px_80px_-40px_rgba(0,0,0,0.8)]">
+            {m.hasPreview ? <LazyViewer src={`/models/${m.id}/preview`} autoRotate toolbar className="!bg-transparent" /> : (
               <div className="flex h-full items-center justify-center px-6 text-center text-sm text-fg-muted">A 3D preview is not available for this file format yet. The file is stored and our team can open it.</div>
             )}
+            {m.dimensionsMm && <span className="pointer-events-none absolute bottom-3 left-3 rounded-control border border-line-strong bg-bg/70 px-2 py-1 font-mono text-[11px] text-fg-muted backdrop-blur">{dims(m.dimensionsMm)}</span>}
           </div>
           <p className="mt-2 text-xs text-fg-subtle">Drag to rotate, scroll to zoom. The preview is for viewing only and does not prove the model can be printed.</p>
           <div className="mt-10"><Comments modelId={m.id} canComment={isPublic} onChange={reload} /></div>

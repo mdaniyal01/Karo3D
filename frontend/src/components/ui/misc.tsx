@@ -25,21 +25,49 @@ export function ErrorNote({ message }: { message?: string }) {
 }
 
 export function Loading({ label = "Loading…" }: { label?: string }) {
-  return <p role="status" className="py-12 text-center text-sm text-fg-muted">{label}</p>;
+  return (
+    <div role="status" className="flex flex-col items-center gap-4 py-24">
+      <svg width="44" height="44" viewBox="0 0 100 100" aria-hidden className="animate-spin [animation-duration:1.8s]">
+        <path d="M50 6 88 28v44L50 94 12 72V28Z" fill="none" stroke="var(--line-strong)" strokeWidth="3" strokeLinejoin="round" />
+        <path d="M50 6 88 28v44L50 94 12 72V28Z" fill="none" stroke="var(--accent)" strokeWidth="3" strokeLinejoin="round" pathLength={1} strokeDasharray="0.22 0.78" style={{ filter: "drop-shadow(0 0 4px var(--accent-glow))" }} />
+      </svg>
+      <p className="text-sm text-fg-muted">{label}</p>
+    </div>
+  );
+}
+
+export function Skeleton({ className = "" }: { className?: string }) {
+  return <div aria-hidden className={`shimmer rounded-panel border border-line ${className}`} />;
 }
 
 export function PageShell({ title, description, actions, children }: { title: string; description?: string; actions?: ReactNode; children: ReactNode }) {
   return (
-    <main className="mx-auto max-w-[1280px] px-4 py-10 sm:px-6">
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
-          {description && <p className="mt-2 max-w-2xl text-fg-muted">{description}</p>}
+    <main>
+      <header className="relative overflow-hidden border-b border-line">
+        <div className="blueprint pointer-events-none absolute inset-0 opacity-40" />
+        <div className="relative mx-auto flex max-w-[1280px] flex-wrap items-end justify-between gap-4 px-4 py-10 sm:px-6">
+          <div>
+            <h1 className="fade-in-once text-3xl font-semibold tracking-tight sm:text-4xl"><span className="chrome-text">{title}</span></h1>
+            {description && <p className="fade-in-once mt-3 max-w-2xl leading-relaxed text-fg-muted" style={{ ["--d" as string]: "90ms" }}>{description}</p>}
+          </div>
+          {actions}
         </div>
-        {actions}
-      </div>
-      {children}
+      </header>
+      <div className="mx-auto max-w-[1280px] px-4 py-10 sm:px-6">{children}</div>
     </main>
+  );
+}
+
+/** A numbered block of a long form. */
+export function FormSection({ n, title, hint, children }: { n: number; title: string; hint?: string; children: ReactNode }) {
+  return (
+    <section className="rounded-panel border border-line bg-surface-1 p-5 sm:p-6">
+      <div className="mb-5 flex items-start gap-3">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-accent/50 font-mono text-xs text-accent">{n}</span>
+        <div><h2 className="font-medium">{title}</h2>{hint && <p className="mt-0.5 text-sm text-fg-subtle">{hint}</p>}</div>
+      </div>
+      <div className="flex flex-col gap-5">{children}</div>
+    </section>
   );
 }
 

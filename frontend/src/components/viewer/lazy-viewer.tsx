@@ -8,7 +8,7 @@ const ModelViewer = dynamic(() => import("./model-viewer"), {
   loading: () => <div className="flex h-full w-full items-center justify-center bg-surface-1 text-sm text-fg-subtle">Loading 3D preview…</div>,
 });
 
-type Props = { src: string; interactive?: boolean; autoRotate?: boolean; className?: string; whenVisible?: boolean };
+type Props = { src: string; interactive?: boolean; autoRotate?: boolean; className?: string; whenVisible?: boolean; toolbar?: boolean };
 
 /** Loads three.js only when needed. With whenVisible the 3D scene exists only while it is on screen. */
 export function LazyViewer({ whenVisible = false, ...props }: Props) {

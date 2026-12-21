@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { NotificationsMenu } from "./notifications-menu";
 import { mainNav } from "@/config/nav";
@@ -11,12 +11,19 @@ import { mainNav } from "@/config/nav";
 export function SiteHeader() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const on = () => setScrolled(window.scrollY > 8);
+    on();
+    window.addEventListener("scroll", on, { passive: true });
+    return () => window.removeEventListener("scroll", on);
+  }, []);
   const { user, logout } = useAuth();
 
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-bg/90 backdrop-blur">
+    <header className={`sticky top-0 z-40 border-b backdrop-blur-xl transition-[background-color,border-color] duration-300 ${scrolled ? "border-line-strong bg-bg/75" : "border-line bg-bg/90"}`}>
       <div className="mx-auto flex h-14 max-w-[1280px] items-center gap-6 px-4 sm:px-6">
         <Link href="/" aria-label="Karo3D home" className="shrink-0">
           <Image src="/brand/karo3d-logo.png" alt="Karo3D" width={1200} height={400} className="h-8 w-auto mix-blend-lighten" priority />

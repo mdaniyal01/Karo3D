@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { ApiError } from "@/lib/api";
+import { AuthVisual } from "./auth-visual";
 import { useAuth } from "./auth-provider";
 
 export function AuthForm({ mode }: { mode: "login" | "signup" }) {
@@ -40,8 +41,9 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const formError = error && !["email", "username"].includes(error.field ?? "") ? error.message : undefined;
 
   return (
-    <main className="mx-auto flex max-w-[1280px] justify-center px-4 py-16 sm:px-6">
-      <div className="w-full max-w-sm">
+    <main className="grid min-h-[calc(100dvh-56px)] lg:grid-cols-2">
+      <AuthVisual signup={isSignup} />
+      <div className="flex items-center justify-center px-4 py-16 sm:px-6"><div className="fade-in-once w-full max-w-sm">
         <h1 className="text-2xl font-semibold tracking-tight">{isSignup ? "Create your account" : "Sign in"}</h1>
         <form onSubmit={onSubmit} className="mt-8 flex flex-col gap-4" noValidate>
           <Field label="Email" name="email" type="email" autoComplete="email" required error={fieldError("email")} />
@@ -64,7 +66,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
             {isSignup ? "Sign in" : "Create an account"}
           </Link>
         </p>
-      </div>
+      </div></div>
     </main>
   );
 }

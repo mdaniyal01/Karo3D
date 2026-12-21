@@ -34,14 +34,15 @@ function Content({ op }: { op: CsgOp }) {
   );
 }
 
-export default function BooleanScene({ op }: { op: CsgOp }) {
+/** distance: how far the camera sits (1 is the default). lift: moves the object up in the frame. */
+export default function BooleanScene({ op, distance = 1, lift = 0 }: { op: CsgOp; distance?: number; lift?: number }) {
   return (
-    <Canvas dpr={1.25} camera={{ fov: 34, position: [95, 70, 110], near: 1, far: 800 }} gl={{ antialias: true }}>
+    <Canvas dpr={1.25} camera={{ fov: 34, position: [95 * distance, 70 * distance, 110 * distance], near: 1, far: 1200 }} gl={{ antialias: true }}>
       <hemisphereLight args={["#f2f5f7", "#1c1f22", 0.9]} />
       <directionalLight position={[60, 90, 40]} intensity={2.6} />
       <directionalLight position={[-60, 20, -50]} intensity={0.7} color="#c9d2d8" />
       <Content op={op} />
-      <OrbitControls enableZoom={false} enablePan={false} target={[6, 6, 6]} />
+      <OrbitControls enableZoom={false} enablePan={false} target={[6, 6 - lift, 6]} />
     </Canvas>
   );
 }
