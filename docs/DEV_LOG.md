@@ -83,3 +83,8 @@
 - Model page: viewer controls (auto rotate, wireframe, reset view, fullscreen) and a real size read-out. Studio: icons on the toolbar and a status bar (object count, selected size, grid). Request form: four numbered sections and a "what happens next" panel. Admin numbers count up. Page headers share one banner with the blueprint grid.
 - Found while reviewing: the request page promised "message us", which is not built. Wording corrected. "1 likes" now reads "1 like".
 - Browser run: 23 steps pass, no console errors. Not tested: real GPUs, phones, Safari, Firefox.
+
+### 2026-12-19 later: mobile and hydration
+- Mobile check of 9 pages (signup, studio, explore, request, challenges, editor, admin, admin orders, model): found sideways overflow on the model page (the 3D canvas stretched the grid column). Fixed with a `minmax(0, 1fr)` column. On phones the model page now shows the viewer, then title and buttons, then comments.
+- Hydration errors on production pages (about 1 in 5 loads on /signup) had a second cause after the cacheComponents fix: the header rendered "Sign in / Create account" because `/auth/me` answered before React hydrated the header, while the server HTML had nothing there. Fixed in `useAuth`: during hydration every component sees "unknown" (matches the server), and the real user only afterwards. Measured on /signup: 13 errors in 24 loads before, 0 in 24 after. Also 0 in 30 loads on 5 other pages.
+- The splash progress number is changed directly by a script while React hydrates, so those two elements opt out of the hydration check.

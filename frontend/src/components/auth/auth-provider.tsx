@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { api } from "@/lib/api";
 
 export type User = { id: string; email: string; username: string; displayName: string | null; role: "user" | "designer" | "admin" };
@@ -52,10 +52,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
+const noopSubscribe = () => () => {};
+
+/**
+ * True once this component has hydrated. While React is hydrating, the server snapshot (false) is used, so
+ * the first client render matches the server HTML even if the sign-in check finished first.
+ */
+function useHydrated() {
+  return useSyncExternalStore(noopSubscribe, () => true, () => false);
+}
+
 export function useAuth() {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error("useAuth must be used inside AuthProvider");
-  return ctx;
+  const hydrated = useHydrated();
+  return useMemo(() => (hydrated ? ctx : { ...ctx, user: undefined }), [hydrated, ctx]);
 }
 
 /** For pages that need a signed-in user. Redirects to /login when signed out. Returns undefined while checking. */

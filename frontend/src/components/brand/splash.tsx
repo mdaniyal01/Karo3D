@@ -22,8 +22,8 @@ export function Splash() {
       <div className="splash-center">
         <svg className="splash-hex" viewBox="0 0 100 100"><path pathLength={1} d="M50 6 88 28v44L50 94 12 72V28Z" /></svg>
         <Image src="/brand/karo3d-logo.png" alt="" width={1200} height={400} priority className="splash-logo mix-blend-lighten" />
-        <div className="splash-bar"><i id="splash-bar" /></div>
-        <p className="splash-meta"><span id="splash-pct">0</span>%&nbsp;&nbsp;LOADING YOUR STUDIO</p>
+        <div className="splash-bar"><i id="splash-bar" suppressHydrationWarning /></div>
+        <p className="splash-meta"><span id="splash-pct" suppressHydrationWarning>0</span>%&nbsp;&nbsp;LOADING YOUR STUDIO</p>
       </div>
     </div>
   );

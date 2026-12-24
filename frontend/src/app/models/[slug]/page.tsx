@@ -78,7 +78,7 @@ export default function ModelPage() {
 
   return (
     <main className="mx-auto max-w-[1280px] px-4 py-8 sm:px-6">
-      <div className="grid gap-8 lg:grid-cols-[1fr_380px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="min-w-0">
           <div className="relative aspect-[16/10] overflow-hidden rounded-panel border border-line bg-[radial-gradient(ellipse_at_50%_30%,#171c20_0%,#0e1012_75%)] shadow-[0_30px_80px_-40px_rgba(0,0,0,0.8)]">
             {m.hasPreview ? <LazyViewer src={`/models/${m.id}/preview`} autoRotate toolbar className="!bg-transparent" /> : (
@@ -87,10 +87,9 @@ export default function ModelPage() {
             {m.dimensionsMm && <span className="pointer-events-none absolute bottom-3 left-3 rounded-control border border-line-strong bg-bg/70 px-2 py-1 font-mono text-[11px] text-fg-muted backdrop-blur">{dims(m.dimensionsMm)}</span>}
           </div>
           <p className="mt-2 text-xs text-fg-subtle">Drag to rotate, scroll to zoom. The preview is for viewing only and does not prove the model can be printed.</p>
-          <div className="mt-10"><Comments modelId={m.id} canComment={isPublic} onChange={reload} /></div>
         </div>
 
-        <aside className="flex flex-col gap-6">
+        <aside className="flex flex-col gap-6 lg:col-start-2 lg:row-span-2 lg:row-start-1">
           <div>
             <div className="flex flex-wrap gap-1.5">
               {m.visibility !== "public" && <Badge tone="warn">{m.visibility === "private" ? "Private" : "Unlisted"}</Badge>}
@@ -132,6 +131,7 @@ export default function ModelPage() {
           )}
           {(viewer.isOwner) && <OwnerPanel model={m} onSaved={reload} />}
         </aside>
+        <div className="min-w-0 lg:col-start-1 lg:row-start-2"><Comments modelId={m.id} canComment={isPublic} onChange={reload} /></div>
       </div>
     </main>
   );
